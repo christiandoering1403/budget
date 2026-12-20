@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Haushaltsbudget</title>
 <meta name="theme-color" content="#2563eb">
@@ -48,7 +48,7 @@ table.t th{text-align:left;font-size:12px;font-weight:600;color:var(--mut);paddi
 table.t td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:middle}
 table.t .n{text-align:right;white-space:nowrap}
 table.t tfoot td{font-weight:700}
-table.t input,table.t select,.dlg input,.dlg-wide input,.setrow select,#reserveIn,textarea{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--inp);color:inherit;font:inherit}
+table.t input,table.t select,.dlg input,.dlg-wide input,.setrow select,#reserveIn,#syncForm input,textarea{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--inp);color:inherit;font:inherit}
 table.t td input[data-f=name]{min-width:170px}
 table.t td input[data-f=amount],table.t td input[data-f=target],table.t td input[data-f=saved],table.t td input[data-f=rate]{min-width:92px;text-align:right}
 table.t td input[type=date]{min-width:130px}
@@ -99,6 +99,9 @@ label.chk input{width:auto;margin-top:3px}
 .err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:6px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:50}
 hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+details summary{cursor:pointer;color:var(--acc);margin-top:12px}
+details ol{padding-left:20px;margin:8px 0}
+code{background:var(--inp);padding:1px 5px;border-radius:4px;font-size:13px}
 .setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
 .setrow select{width:auto}
 textarea{min-height:150px;resize:vertical}
@@ -117,6 +120,8 @@ if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){window.addE
 /* ================= Konstanten ================= */
 const STORE_KEY='haushaltsbudget.v1';
 const PBKDF2_ITER=600000;
+const CFG_KEY='haushaltsbudget.sync.v1';
+const GH='https://api.github.com';
 const RH=[[1,'monatlich'],[3,'vierteljährlich'],[6,'halbjährlich'],[12,'jährlich']];
 const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
 const MON_LONG=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
@@ -152,10 +157,10 @@ function dayDiff(a,b){return Math.round((b-a)/86400000);}
 function fullMonths(a,b){return(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()-(b.getDate()<a.getDate()?1:0);}
 
 /* ================= Datenmodell ================= */
-const newExpense=()=>({id:uid(),name:'',amount:null,rhythm:1,date:'',category:''});
-const newIncome=()=>({id:uid(),name:'',amount:null,rhythm:1,date:''});
-const newGoal=()=>({id:uid(),name:'',target:null,date:'',saved:0,rate:0});
-const emptyState=()=>({v:1,expenses:[],income:[],goals:[],reserve:0,categories:DEFAULT_CATS.slice(),lastBackup:'',autoLockMin:10});
+const newExpense=()=>({id:uid(),u:Date.now(),name:'',amount:null,rhythm:1,date:'',category:''});
+const newIncome=()=>({id:uid(),u:Date.now(),name:'',amount:null,rhythm:1,date:''});
+const newGoal=()=>({id:uid(),u:Date.now(),name:'',target:null,date:'',saved:0,rate:0});
+const emptyState=()=>({v:1,expenses:[],income:[],goals:[],reserve:0,ru:0,categories:DEFAULT_CATS.slice(),cu:0,del:{},lastBackup:'',autoLockMin:10});
 function sampleState(){
   const s=emptyState(),y=today().getFullYear(),dt=(m,d)=>y+'-'+pad(m)+'-'+pad(d);
   const E=(name,amount,rhythm,date,category)=>({id:uid(),name,amount,rhythm,date,category});
@@ -174,6 +179,7 @@ function sampleState(){
     I('Weihnachtsgeld',1500,12,dt(11,30)),I('Steuererstattung',900,12,dt(8,15))];
   const G=(name,target,date,saved,rate)=>({id:uid(),name,target,date,saved,rate});
   s.goals=[G('Notgroschen',10000,(y+2)+'-12-31',3500,250),G('Neues Auto',12000,(y+3)+'-06-30',1500,300),G('Renovierung',4000,(y+1)+'-12-31',800,270)];
+  const now=Date.now();[...s.expenses,...s.income,...s.goals].forEach(x=>{x.u=now;});s.ru=now;s.cu=now;
   s.reserve=2000;return s;
 }
 function sanitize(d){
@@ -184,11 +190,13 @@ function sanitize(d){
   const seen=new Set();
   const id=x=>{let v=(typeof x==='string'&&/^[a-z0-9]{4,24}$/.test(x)&&!seen.has(x))?x:uid();seen.add(v);return v;};
   const rh=x=>[1,3,6,12].includes(x)?x:1;
+  const uu=x=>(typeof x==='number'&&isFinite(x)&&x>0)?Math.min(4e12,Math.floor(x)):0;
   const dt=x=>parseISO(x)?x:'';
-  s.expenses=arr(d.expenses).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date),category:str(x.category,60)}));
-  s.income=arr(d.income).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date)}));
-  s.goals=arr(d.goals).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),target:num(x.target,null),date:dt(x.date),saved:num(x.saved,0),rate:num(x.rate,0)}));
-  s.reserve=num(d.reserve,0);
+  s.expenses=arr(d.expenses).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),u:uu(x.u),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date),category:str(x.category,60)}));
+  s.income=arr(d.income).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),u:uu(x.u),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date)}));
+  s.goals=arr(d.goals).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),u:uu(x.u),name:str(x.name,200),target:num(x.target,null),date:dt(x.date),saved:num(x.saved,0),rate:num(x.rate,0)}));
+  s.reserve=num(d.reserve,0);s.ru=uu(d.ru);s.cu=uu(d.cu);
+  if(d.del&&typeof d.del==='object'&&!Array.isArray(d.del))Object.entries(d.del).slice(0,2000).forEach(([k,v])=>{if(/^[a-z0-9]{4,24}$/.test(k)&&uu(v))s.del[k]=uu(v);});
   if(Array.isArray(d.categories)){
     const c=[...new Set(d.categories.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,60)).filter(Boolean))].slice(0,50);
     if(c.length)s.categories=c;
@@ -301,7 +309,7 @@ function readStore(){
 const buildEnv=()=>session?encryptEnv(state,session):Promise.resolve({fmt:'hb1',enc:false,data:state});
 function scheduleSave(){
   if(conflict||!state)return;
-  saving=true;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;saveNow();},350);paintStatus();
+  saving=true;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;saveNow();},350);paintStatus();syncSoon(2500);
 }
 function saveNow(){chain=chain.then(doSave,doSave);return chain;}
 async function doSave(){
@@ -321,6 +329,185 @@ async function flush(){
 async function requestPersist(){try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}}
 window.addEventListener('storage',e=>{if(state&&(e.key===STORE_KEY||e.key===null)){conflict=true;paintStatus();}});
 function flash(msg){flashMsg=msg;paintStatus();setTimeout(()=>{if(flashMsg===msg){flashMsg='';paintStatus();}},5000);}
+
+/* ================= Synchronisierung (GitHub, nur verschlüsselt) ================= */
+let cfg=null,syncState='idle',syncMsg='',lastSync=null,syncBusy=false,syncAgain=false,syncTimer=null,pendingRender=false,prevSessions=[];
+const hhmm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const SYNC_LISTS=['expenses','income','goals'];
+function canon(s){
+  const c=sanitize(s),by=l=>l.slice().sort((a,b)=>a.id<b.id?-1:1);
+  return JSON.stringify([by(c.expenses),by(c.income),by(c.goals),c.reserve,c.ru,c.categories,c.cu,Object.keys(c.del).sort().map(k=>[k,c.del[k]])]);
+}
+const syncPayload=s=>({v:1,expenses:s.expenses,income:s.income,goals:s.goals,reserve:s.reserve,ru:s.ru,categories:s.categories,cu:s.cu,del:s.del});
+/* Zusammenführen: pro Eintrag gewinnt die neuere Änderung; Löschungen werden als „Grabsteine“ mitgeführt. */
+function mergeStates(a,b){
+  const out=emptyState();out.autoLockMin=a.autoLockMin;out.lastBackup=a.lastBackup;
+  const del=Object.assign({},b.del);for(const k in a.del)del[k]=Math.max(del[k]||0,a.del[k]);
+  const gone=x=>del[x.id]!==undefined&&del[x.id]>=x.u;
+  for(const kind of SYNC_LISTS){
+    const bm=new Map(b[kind].map(x=>[x.id,x])),res=[];
+    for(const x of a[kind]){const y=bm.get(x.id);bm.delete(x.id);const p=(y&&y.u>x.u)?y:x;if(!gone(p))res.push(p);}
+    for(const y of bm.values())if(!gone(y))res.push(y);
+    out[kind]=res;
+  }
+  out.reserve=b.ru>a.ru?b.reserve:a.reserve;out.ru=Math.max(a.ru,b.ru);
+  out.categories=(b.cu>a.cu?b.categories:a.categories).slice();out.cu=Math.max(a.cu,b.cu);
+  Object.keys(del).sort((p,q)=>del[q]-del[p]).slice(0,1000).forEach(k=>{out.del[k]=del[k];});
+  return out;
+}
+/* Backup einspielen = alles ersetzen (auch bei den anderen Geräten) */
+function replaceState(ns){
+  const now=Date.now(),keep=new Set(),del=Object.assign({},ns.del);
+  SYNC_LISTS.forEach(k=>ns[k].forEach(x=>{x.u=now;keep.add(x.id);delete del[x.id];}));
+  SYNC_LISTS.forEach(k=>state[k].forEach(x=>{if(!keep.has(x.id))del[x.id]=now;}));
+  ns.del=del;ns.ru=now;ns.cu=now;ns.autoLockMin=state.autoLockMin;state=ns;
+}
+function editing(){const a=document.activeElement;return !!(a&&a.closest&&a.closest('#view')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName));}
+function dirtyRender(){if(!$('#view'))return;if(editing())pendingRender=true;else renderTab();}
+
+/* --- GitHub-API --- */
+const validCfg=c=>c&&typeof c==='object'&&/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(c.owner)&&/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}$/.test(c.repo)&&/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}$/.test(c.path)&&/^[A-Za-z0-9_]{20,255}$/.test(c.token)&&(c.sha===''||/^[0-9a-f]{40,64}$/.test(c.sha));
+const repoPath=c=>'/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo);
+const filePath=c=>repoPath(c)+'/contents/'+encodeURIComponent(c.path);
+function ghError(status){
+  const m={401:'Der Token ist ungültig oder abgelaufen.',403:'Zugriff verweigert: Der Token braucht die Berechtigung „Contents: Read and write“ für dieses Repository (oder das Anfragelimit ist erreicht).',404:'Repository nicht gefunden oder der Token hat keinen Zugriff darauf.'};
+  const e=new Error(m[status]||('GitHub-Fehler ('+status+').'));e.status=status;return e;
+}
+async function ghReq(c,method,path,body){
+  try{
+    return await fetch(GH+path,{method,cache:'no-store',referrerPolicy:'no-referrer',credentials:'omit',
+      headers:Object.assign({'Accept':'application/vnd.github+json','Authorization':'Bearer '+c.token},body?{'Content-Type':'application/json'}:{}),
+      body:body?JSON.stringify(body):undefined});
+  }catch(e){const err=new Error('Keine Verbindung zu GitHub.');err.offline=true;throw err;}
+}
+async function ghGet(c){
+  const res=await ghReq(c,'GET',filePath(c));
+  if(res.status===404){
+    const rr=await ghReq(c,'GET',repoPath(c));
+    if(!rr.ok)throw ghError(rr.status);
+    return null;
+  }
+  if(!res.ok)throw ghError(res.status);
+  const j=await res.json();
+  if(!j||typeof j.content!=='string'||j.encoding!=='base64'||typeof j.sha!=='string')throw new Error('Die Datei auf GitHub ist zu groß oder hat ein unerwartetes Format.');
+  return{sha:j.sha,text:dec.decode(b64.from(j.content.replace(/\s/g,'')))};
+}
+async function ghPut(c,text,sha){
+  const body={message:'Update',content:b64.to(enc.encode(text))};if(sha)body.sha=sha;
+  const res=await ghReq(c,'PUT',filePath(c),body);
+  if(res.status===409||res.status===422){const e=new Error('Gleichzeitige Änderung auf GitHub.');e.conflict=true;throw e;}
+  if(!res.ok)throw ghError(res.status);
+  const j=await res.json();
+  return(j&&j.content&&typeof j.content.sha==='string')?j.content.sha:'';
+}
+
+/* --- Konfiguration (Token) nur verschlüsselt auf dem Gerät --- */
+async function saveCfg(){
+  if(!cfg||!session)return;
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},session.key,enc.encode(JSON.stringify(cfg)));
+  try{localStorage.setItem(CFG_KEY,JSON.stringify({fmt:'hbs1',iv:b64.to(iv),ct:b64.to(ct)}));}catch(e){}
+}
+async function loadCfg(){
+  cfg=null;let raw=null;
+  try{raw=localStorage.getItem(CFG_KEY);}catch(e){}
+  if(!raw||!session)return;
+  try{
+    const env=JSON.parse(raw);
+    const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64.from(env.iv)},session.key,b64.from(env.ct));
+    const c=JSON.parse(dec.decode(pt));
+    if(!validCfg(c))throw new Error('ungültig');
+    cfg=c;
+  }catch(e){syncState='error';syncMsg='Die Sync-Einstellungen konnten nicht gelesen werden. Bitte unter Einstellungen neu verbinden.';}
+}
+async function adoptSession(s){session=s;await saveNow();await saveCfg();}
+
+/* --- Entschlüsseln der Datei von GitHub --- */
+async function decryptRemote(text,interactive){
+  let env;
+  try{env=checkEnv(JSON.parse(text));}catch(e){throw new Error('Die Datei auf GitHub hat ein unbekanntes Format.');}
+  if(!env.enc)throw new Error('Die Datei auf GitHub ist nicht verschlüsselt – abgebrochen.');
+  const tryKey=async key=>sanitize(JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64.from(env.iv)},key,b64.from(env.ct)))));
+  const cands=[session].concat(prevSessions);
+  for(let i=0;i<cands.length;i++){
+    const c=cands[i];
+    if(c&&c.kdf.salt===env.kdf.salt&&c.kdf.iter===env.kdf.iter){
+      try{return{data:await tryKey(c.key),stale:i>0};}catch(e){}
+    }
+  }
+  if(!interactive){const e=new Error('Das Passwort der GitHub-Daten wurde auf einem anderen Gerät geändert. Bitte das neue Passwort eingeben.');e.needpw=true;throw e;}
+  let r=null;
+  const pw=await askPw({title:'Passwort der GitHub-Daten',text:'Die Daten auf GitHub sind mit einem anderen Passwort verschlüsselt (z. B. auf einem anderen Gerät geändert). Gib das Passwort ein, mit dem sie verschlüsselt wurden. Danach gilt es auch auf diesem Gerät.',okLabel:'Entschlüsseln',verify:async p=>{try{r=await decryptEnv(env,p);return '';}catch(e){return 'Falsches Passwort.';}}});
+  if(pw==null){const e=new Error('Abgebrochen.');e.cancel=true;throw e;}
+  return{data:sanitize(r.data),adopt:{key:r.key,kdf:r.kdf},stale:false};
+}
+
+/* --- Abgleich --- */
+async function pushState(sha){
+  const env=await encryptEnv(syncPayload(state),session);
+  cfg.sha=await ghPut(cfg,JSON.stringify(env),sha);
+  await saveCfg();
+}
+async function syncRun(interactive){
+  syncState='syncing';paintStatus();
+  try{
+    let done=false;
+    for(let attempt=0;attempt<4&&!done;attempt++){
+      const r=await ghGet(cfg);
+      if(!state||!session||!cfg)return;
+      if(!r){await pushState(null);done=true;break;}
+      const rem=await decryptRemote(r.text,interactive);
+      if(rem.adopt)await adoptSession(rem.adopt);
+      if(!state||!session||!cfg)return;
+      const merged=mergeStates(sanitize(state),rem.data),mc=canon(merged);
+      if(mc!==canon(state)){state=merged;await saveNow();dirtyRender();}
+      if(mc!==canon(rem.data)||rem.stale){
+        try{await pushState(r.sha);done=true;}catch(e){if(!e.conflict)throw e;}
+      }else{cfg.sha=r.sha;await saveCfg();done=true;}
+    }
+    if(!done)throw new Error('Der Abgleich wurde durch gleichzeitige Änderungen unterbrochen. Er wird erneut versucht.');
+    syncState='ok';syncMsg='';lastSync=new Date();
+  }catch(e){
+    if(e&&e.offline){syncState='offline';syncMsg='';}
+    else if(e&&e.needpw){syncState='needpw';syncMsg=e.message;}
+    else if(e&&e.cancel){syncState='idle';syncMsg='';}
+    else{syncState='error';syncMsg=(e&&e.message)||'Unbekannter Fehler beim Abgleich.';}
+  }
+  paintStatus();
+}
+async function syncNow(interactive){
+  if(!cfg||!session||!state)return;
+  if(syncBusy){syncAgain=true;return;}
+  syncBusy=true;
+  try{await syncRun(interactive);}finally{syncBusy=false;}
+  if(syncAgain){syncAgain=false;syncSoon(500);}
+}
+function syncSoon(ms){if(!cfg)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>{syncTimer=null;syncNow(false);},ms);}
+function syncLabel(){
+  if(!cfg)return '';
+  return({syncing:'⟳ gleicht ab …',ok:'⟳ GitHub'+(lastSync?' '+hhmm(lastSync):''),offline:'GitHub offline',error:'GitHub-Fehler',needpw:'GitHub: Passwort nötig',idle:'⟳ GitHub'})[syncState]||'';
+}
+/* --- Verbinden --- */
+async function connectSync(o){
+  if(!session)throw new Error('Bitte zuerst ein Passwort festlegen.');
+  const c={owner:o.owner,repo:o.repo,path:o.path,token:o.token,sha:''};
+  if(!validCfg(c))throw new Error('Bitte die Angaben prüfen (Konto, Repository, Dateiname, Token).');
+  try{
+    const r=await ghGet(c);let note;
+    if(!r){
+      cfg=c;await pushState(null);note='Verbunden: Der Datenstand liegt jetzt verschlüsselt auf GitHub.';
+    }else{
+      const rem=await decryptRemote(r.text,true);
+      const hasLocal=state.expenses.length+state.income.length+state.goals.length>0;
+      if(hasLocal&&canon(rem.data)!==canon(state)&&!await confirmDlg('Datenstand von GitHub übernehmen?','Auf GitHub liegt bereits ein Datenstand. Die Daten auf diesem Gerät werden dadurch ersetzt.','Übernehmen',true)){const e=new Error('Abgebrochen.');e.cancel=true;throw e;}
+      if(rem.adopt)await adoptSession(rem.adopt);
+      rem.data.autoLockMin=state.autoLockMin;rem.data.lastBackup=state.lastBackup;
+      state=rem.data;c.sha=r.sha;cfg=c;await saveNow();await saveCfg();note='Verbunden: Datenstand von GitHub übernommen.';
+    }
+    await saveCfg();syncState='ok';syncMsg='';lastSync=new Date();
+    renderTab();flash(note);
+  }catch(e){cfg=null;throw e;}
+}
 
 /* ================= Dialoge ================= */
 function modal(inner){const w=document.createElement('div');w.className='modal';w.innerHTML=inner;document.body.appendChild(w);return w;}
@@ -375,7 +562,10 @@ async function doUnlock(pw){
   state=sanitize(r.data);session={key:r.key,kdf:r.kdf};failures=0;conflict=false;
 }
 async function lockApp(){
-  await flush();state=null;session=null;ui.tab='overview';showUnlock();
+  await flush();
+  if(cfg&&session){try{await Promise.race([syncNow(false),new Promise(r=>setTimeout(r,4000))]);}catch(e){}}
+  clearTimeout(syncTimer);cfg=null;prevSessions=[];syncState='idle';syncMsg='';pendingRender=false;
+  state=null;session=null;ui.tab='overview';showUnlock();
 }
 const verifyCurrent=async pw=>{try{await decryptEnv(checkEnv(JSON.parse(readStore())),pw);return '';}catch(e){return 'Falsches Passwort.';}};
 async function flowSetPw(){
@@ -387,11 +577,13 @@ async function flowChangePw(){
   await flush();
   const cur=await askPw({title:'Aktuelles Passwort',okLabel:'Weiter',verify:verifyCurrent});if(cur==null)return;
   const pw=await askPw({title:'Neues Passwort',text:'Mindestens 8 Zeichen.',confirmField:true,okLabel:'Ändern'});if(pw==null)return;
-  session=await newSession(pw);await saveNow();flash('Passwort geändert. Ältere Backups gelten weiter mit ihrem alten Passwort.');
+  prevSessions=[session];session=await newSession(pw);await saveNow();if(cfg){await saveCfg();syncSoon(300);}
+  flash(cfg?'Passwort geändert. Andere Geräte fragen beim nächsten Abgleich nach dem neuen Passwort.':'Passwort geändert. Ältere Backups gelten weiter mit ihrem alten Passwort.');
 }
 async function flowRemovePw(){
   await flush();
   const cur=await askPw({title:'Passwortschutz entfernen',text:'Danach liegen deine Daten unverschlüsselt im Browser. Das ist nicht empfohlen.',okLabel:'Entfernen',verify:verifyCurrent});if(cur==null)return;
+  if(cfg){if(!await confirmDlg('Synchronisierung beenden?','Ohne Passwort ist keine Synchronisierung möglich. Sie wird auf diesem Gerät getrennt; die verschlüsselte Datei auf GitHub bleibt bestehen.','Trennen',true))return;cfg=null;syncState='idle';try{localStorage.removeItem(CFG_KEY);}catch(e){}}
   session=null;await saveNow();renderShell();renderTab();flash('Passwortschutz entfernt.');
 }
 async function exportBackup(){
@@ -419,7 +611,8 @@ function exportCSV(){
 }
 async function flowWipe(){
   if(!await confirmDlg('Alle Daten löschen?','Löscht alle Daten und den Passwortschutz in diesem Browser unwiderruflich. Lade vorher ein Backup herunter, falls du die Daten noch brauchst.','Alles löschen',true))return;
-  try{localStorage.removeItem(STORE_KEY);}catch(e){}
+  try{localStorage.removeItem(STORE_KEY);localStorage.removeItem(CFG_KEY);}catch(e){}
+  cfg=null;syncState='idle';syncMsg='';prevSessions=[];
   clearTimeout(saveTimer);saveTimer=null;state=null;session=null;conflict=false;lastSaved=null;saveErr=null;showWelcome();
 }
 /* ================= Oberfläche ================= */
@@ -561,10 +754,17 @@ function viewPlan(){
 }
 
 /* ---------- Einstellungen ---------- */
+function viewSync(){
+  const head='<section class="card"><h2>Synchronisierung (GitHub)</h2>';
+  if(!subtleOK||!session)return head+'<p class="hint">Mit der Synchronisierung haben alle Familienmitglieder denselben Datenstand. Er wird ausschließlich verschlüsselt in einem privaten GitHub-Repository gespeichert. Dafür brauchst du zuerst ein Passwort.</p>'+(subtleOK?'<div class="btns"><button class="btn pri" data-action="setPw">Passwort festlegen</button></div>':'')+'</section>';
+  if(cfg)return head+`<p>✅ Verbunden mit <b>${esc(cfg.owner)}/${esc(cfg.repo)}</b> (Datei ${esc(cfg.path)}). Auf GitHub liegen nur verschlüsselte Daten.</p><p class="hint">Letzter Abgleich: ${lastSync?hhmm(lastSync)+' Uhr':'noch nicht in dieser Sitzung'}</p>${syncMsg?`<p class="neg">${esc(syncMsg)}</p>`:''}<div class="btns"><button class="btn pri" data-action="syncNow">Jetzt abgleichen</button><button class="btn danger" data-action="syncOff">Trennen</button></div><p class="hint" style="margin-top:10px">Alle Geräte brauchen dasselbe Passwort. Änderungen werden automatisch abgeglichen. Änderungen verschiedener Personen an verschiedenen Zeilen werden zusammengeführt; wird dieselbe Zeile gleichzeitig geändert, gilt die zuletzt gespeicherte Änderung.</p></section>`;
+  return head+`<p class="hint">Damit haben alle Familienmitglieder denselben Datenstand. Die Daten werden vor dem Hochladen mit deinem Passwort verschlüsselt – GitHub sieht nur unlesbare Daten.</p><form id="syncForm" autocomplete="off"><label>GitHub-Konto (Besitzer des Repositorys)<input name="owner" maxlength="39" autocapitalize="off" spellcheck="false"></label><label>Repository (privat)<input name="repo" maxlength="100" placeholder="budget-daten" autocapitalize="off" spellcheck="false"></label><label>Dateiname<input name="path" maxlength="80" value="haushaltsbudget.json" autocapitalize="off" spellcheck="false"></label><label>Zugriffstoken<input name="token" type="password" maxlength="255" autocomplete="off" placeholder="github_pat_…"></label><div class="err" id="sErr" role="alert"></div><button class="btn pri">Verbinden</button></form><details><summary>So richtest du es ein</summary><ol class="hint"><li>Auf github.com ein <b>privates</b> Repository anlegen (z. B. <code>budget-daten</code>), mit Haken bei „Add a README file“.</li><li>Profilbild → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token. Bei „Repository access“ nur dieses eine Repository wählen, unter „Repository permissions“ bei <b>Contents</b> „Read and write“ einstellen, Ablauf z. B. 1 Jahr. Den Token (beginnt mit <code>github_pat_</code>) kopieren.</li><li>Hier Konto, Repository und Token eintragen. Auf den anderen Geräten dieselben Angaben und dasselbe Passwort verwenden.</li></ol><p class="hint">Der Token wird nur verschlüsselt auf diesem Gerät gespeichert und nicht mit auf GitHub hochgeladen.</p></details></section>`;
+}
 function viewSettings(){
   const lb=parseISO(state.lastBackup);
   const opts=[[0,'nie'],[5,'5 Minuten'],[10,'10 Minuten'],[15,'15 Minuten'],[30,'30 Minuten'],[60,'60 Minuten']].map(([v,l])=>`<option value="${v}"${state.autoLockMin===v?' selected':''}>${l}</option>`).join('');
   return`<section class="card"><h2>Sicherheit</h2>${session?`<p>🔒 Deine Daten werden <b>verschlüsselt</b> im Browser gespeichert (AES-256-GCM; der Schlüssel wird per PBKDF2 mit ${nfI.format(session.kdf.iter)} Runden aus deinem Passwort abgeleitet). Das Passwort wird nirgends gespeichert und kann nicht zurückgesetzt werden.</p>`:`<p class="neg">Deine Daten sind aktuell <b>nicht verschlüsselt</b>.${subtleOK?'':' Dieser Browser stellt für diese Seite keine Verschlüsselung bereit.'}</p>`}<div class="btns">${session?'<button class="btn" data-action="changePw">Passwort ändern</button><button class="btn" data-action="removePw">Passwortschutz entfernen</button><button class="btn" data-action="lock">Jetzt sperren</button>':(subtleOK?'<button class="btn pri" data-action="setPw">Passwort festlegen</button>':'')}</div>${session?`<div class="setrow" style="margin-top:12px"><span>Automatisch sperren nach Inaktivität</span><select data-setting="autolock">${opts}</select></div>`:''}</section>
+${viewSync()}
 <section class="card"><h2>Backup &amp; Export</h2><p class="hint">Die Daten liegen nur in diesem Browser. Wenn du die Browserdaten löschst, den Browser wechselst oder das Gerät verlierst, sind sie weg – ein Backup schützt dich davor. Das Backup ist ${session?'verschlüsselt (mit deinem Passwort)':'<b>unverschlüsselt</b>'}.</p><p>Letztes Backup: ${lb?dFmt.format(lb):'noch nie'}</p><div class="btns"><button class="btn pri" data-action="exportBackup">Backup herunterladen</button><button class="btn" data-action="pickFile" data-mode="settings">Backup einspielen</button><button class="btn" data-action="csv">Als CSV exportieren (Excel)</button></div></section>
 <section class="card"><h2>Kategorien</h2><p class="hint">Eine Kategorie pro Zeile. Sie werden für die Auswertung der Ausgaben verwendet.</p><textarea data-setting="cats" spellcheck="false">${esc(state.categories.join('\n'))}</textarea></section>
 <section class="card"><h2>So wird gerechnet</h2><ul class="hint"><li><b>Rücklage pro Monat</b> = Betrag ÷ Monate je Zahlung (jährlich 12, halbjährlich 6, vierteljährlich 3). Monatliche Posten zahlst du direkt vom Konto.</li><li><b>Nächste Fälligkeit</b>: ausgehend vom eingetragenen Termin in Schritten des Rhythmus, immer ab heute.</li><li><b>Soll-Rücklage heute</b>: der Anteil des Betrags, der seit der letzten Fälligkeit bis heute angespart sein sollte.</li><li><b>Nötige Sparrate</b> = noch offener Betrag ÷ Monate bis zum Zieldatum.</li><li><b>Rücklagenstand</b> im Monatsplan = Startbestand + monatliche Einzahlung − fällige Sonderzahlungen.</li></ul></section>
@@ -579,7 +779,7 @@ async function afterSettings(){
 
 /* ---------- Rendering ---------- */
 function renderShell(){
-  app.innerHTML=`<div class="wrap"><header class="top"><div class="brand"><h1>Haushaltsbudget</h1><span id="status" class="stat"></span></div><div class="btns" id="topBtns"></div></header><nav class="tabs" id="tabs">${TABS.map(([k,l])=>`<button data-action="tab" data-tab="${k}">${l}</button>`).join('')}</nav><div id="banners"></div><main id="view"></main><footer>Alle Daten bleiben auf diesem Gerät im Browser. Diese Seite sendet nichts ins Internet.</footer></div>`;
+  app.innerHTML=`<div class="wrap"><header class="top"><div class="brand"><h1>Haushaltsbudget</h1><span id="status" class="stat"></span></div><div class="btns" id="topBtns"></div></header><nav class="tabs" id="tabs">${TABS.map(([k,l])=>`<button data-action="tab" data-tab="${k}">${l}</button>`).join('')}</nav><div id="banners"></div><main id="view"></main><footer>Deine Daten liegen verschlüsselt auf deinen Geräten. Ohne die optionale GitHub-Synchronisierung sendet diese Seite nichts ins Internet.</footer></div>`;
   paintStatus();
 }
 function paintStatus(){
@@ -590,6 +790,7 @@ function paintStatus(){
   else if(saving)txt='Speichert …';
   else if(lastSaved)txt='Gespeichert · '+pad(lastSaved.getHours())+':'+pad(lastSaved.getMinutes());
   if(session&&!conflict&&!saveErr)txt=(txt?txt+' · ':'')+'🔒 verschlüsselt';
+  const sy=syncLabel();if(sy)txt+=(txt?' · ':'')+sy;
   st.className=cls;st.textContent=txt;
   const tb=$('#topBtns');if(tb)tb.innerHTML=session?'<button class="btn" data-action="lock">Sperren</button>':'';
   const b=[];
@@ -600,6 +801,8 @@ function paintStatus(){
     const lb=parseISO(state.lastBackup),age=lb?dayDiff(lb,today()):null;
     if(age==null||age>30)b.push(['info',age==null?'Noch kein Backup erstellt. Browserdaten können gelöscht werden – ein Backup sichert dich ab.':'Dein letztes Backup ist '+age+' Tage alt.','<button class="btn" data-action="exportBackup">Backup herunterladen</button>']);
   }
+  if(syncState==='error'&&syncMsg)b.push(['bad','GitHub-Abgleich fehlgeschlagen: '+esc(syncMsg),cfg?'<button class="btn" data-action="syncNow">Erneut versuchen</button>':'']);
+  if(syncState==='needpw')b.push(['warn',esc(syncMsg),'<button class="btn pri" data-action="syncPw">Passwort eingeben</button>']);
   if(flashMsg)b.push(['info',esc(flashMsg),'']);
   $('#banners').innerHTML=b.map(x=>`<div class="banner ${x[0]}"><span>${x[1]}</span>${x[2]}</div>`).join('');
 }
@@ -610,6 +813,7 @@ function refreshDerived(){
   else if(ui.tab==='goals')$('#dTop').innerHTML=stripHTML('goals',t);
 }
 function renderTab(){
+  pendingRender=false;
   const views={overview:viewOverview,expenses:()=>viewTable('expenses'),income:()=>viewTable('income'),goals:()=>viewTable('goals'),plan:viewPlan,settings:viewSettings};
   $('#view').innerHTML=views[ui.tab]();
   document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.tab===ui.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -618,7 +822,7 @@ function renderTab(){
   paintStatus();
 }
 function showWelcome(){
-  app.innerHTML=`<div class="center"><form class="card dlg-wide" id="welcome" autocomplete="off"><h1>Haushaltsbudget</h1><p class="hint" style="margin-top:6px">Alle Daten bleiben ausschließlich in diesem Browser auf deinem Gerät. Die Seite sendet nichts ins Internet.</p><h2 style="margin-top:14px">Passwort festlegen</h2><p class="hint">Damit werden deine Daten verschlüsselt gespeichert. Das Passwort wird nirgends gespeichert und kann nicht zurückgesetzt werden – bewahre es sicher auf.</p><label>Passwort (mind. 8 Zeichen)<input type="password" name="pw" autocomplete="new-password"></label><label>Passwort wiederholen<input type="password" name="pw2" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="sample" checked> Mit Beispieldaten starten (später mit einem Klick löschbar)</label><div class="err" id="wErr" role="alert"></div><button class="btn pri" style="width:100%">Verschlüsselt starten</button><hr><div class="btns"><button type="button" class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button type="button" class="link" data-action="startPlain">Ohne Passwort starten (nicht empfohlen)</button></div></form></div>`;
+  app.innerHTML=`<div class="center"><form class="card dlg-wide" id="welcome" autocomplete="off"><h1>Haushaltsbudget</h1><p class="hint" style="margin-top:6px">Deine Daten bleiben in diesem Browser auf deinem Gerät. Ohne die optionale GitHub-Synchronisierung sendet die Seite nichts ins Internet.</p><h2 style="margin-top:14px">Passwort festlegen</h2><p class="hint">Damit werden deine Daten verschlüsselt gespeichert. Das Passwort wird nirgends gespeichert und kann nicht zurückgesetzt werden – bewahre es sicher auf.</p><label>Passwort (mind. 8 Zeichen)<input type="password" name="pw" autocomplete="new-password"></label><label>Passwort wiederholen<input type="password" name="pw2" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="sample" checked> Mit Beispieldaten starten (später mit einem Klick löschbar)</label><div class="err" id="wErr" role="alert"></div><button class="btn pri" style="width:100%">Verschlüsselt starten</button><hr><div class="btns"><button type="button" class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button type="button" class="link" data-action="startPlain">Ohne Passwort starten (nicht empfohlen)</button></div></form></div>`;
 }
 function showUnlock(){
   app.innerHTML=`<div class="center"><form class="card dlg-wide" id="unlock"><h1>Haushaltsbudget</h1><p class="hint" style="margin-top:6px">🔒 Deine Daten sind verschlüsselt. Gib dein Passwort ein, um sie zu öffnen.</p><label>Passwort<input type="password" name="pw" autocomplete="current-password" required></label><div class="err" id="uErr" role="alert"></div><button class="btn pri" style="width:100%">Entsperren</button><hr><div class="btns"><button type="button" class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button type="button" class="link" data-action="wipe">Passwort vergessen? Alles zurücksetzen</button></div></form></div>`;
@@ -627,7 +831,7 @@ function showUnlock(){
 function showBroken(msg){
   app.innerHTML=`<div class="center"><div class="card dlg-wide"><h1>Haushaltsbudget</h1><p class="neg" style="margin-top:8px">${esc(msg)}</p><div class="btns"><button class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button class="btn danger" data-action="wipe">Zurücksetzen</button></div></div></div>`;
 }
-function startApp(){ui.tab='overview';lastActive=Date.now();renderShell();renderTab();}
+function startApp(){ui.tab='overview';lastActive=Date.now();renderShell();renderTab();loadCfg().then(()=>{paintStatus();syncSoon(300);});}
 
 /* ---------- Aktionen ---------- */
 function applyField(it,f,el){
@@ -643,14 +847,14 @@ function applyField(it,f,el){
 function onInput(e){
   const el=e.target;
   if(el.id==='reserveIn'){
-    const n=Number(el.value);state.reserve=(el.value===''||!isFinite(n))?0:Math.min(1e9,Math.max(0,n));
+    const n=Number(el.value);state.reserve=(el.value===''||!isFinite(n))?0:Math.min(1e9,Math.max(0,n));state.ru=Date.now();
     paintOverview(today());scheduleSave();return;
   }
   const f=el.dataset&&el.dataset.f;if(!f)return;
   const tr=el.closest('tr[data-id]');if(!tr)return;
   const kind=tr.dataset.kind,it=KINDS[kind].list().find(x=>x.id===tr.dataset.id);
   if(!it||!(f in it))return;
-  applyField(it,f,el);
+  applyField(it,f,el);it.u=Date.now();
   const c=rowCalc(kind,it,today());
   tr.querySelectorAll('[data-c]').forEach(td=>{td.innerHTML=c[td.dataset.c];});
   refreshDerived();scheduleSave();
@@ -660,7 +864,7 @@ function onChange(e){
   if(s==='autolock'){state.autoLockMin=Number(el.value);scheduleSave();}
   else if(s==='cats'){
     const c=[...new Set(el.value.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))].slice(0,50);
-    state.categories=c.length?c:DEFAULT_CATS.slice();el.value=state.categories.join('\n');scheduleSave();
+    state.categories=c.length?c:DEFAULT_CATS.slice();state.cu=Date.now();el.value=state.categories.join('\n');scheduleSave();
   }
 }
 function addRow(kind){
@@ -671,7 +875,7 @@ async function delRow(b){
   const tr=b.closest('tr'),kind=tr.dataset.kind,list=KINDS[kind].list(),i=list.findIndex(x=>x.id===tr.dataset.id);
   if(i<0)return;const it=list[i];
   if((it.name||amt(it.amount))&&!await confirmDlg('Eintrag löschen?','„'+(it.name||'ohne Namen')+'“ wird gelöscht.','Löschen',true))return;
-  const j=list.findIndex(x=>x.id===it.id);if(j>=0)list.splice(j,1);
+  const j=list.findIndex(x=>x.id===it.id);if(j>=0)list.splice(j,1);state.del[it.id]=Date.now();
   scheduleSave();renderTab();
 }
 function sortRows(kind,by){
@@ -693,7 +897,7 @@ async function handleFile(file){
       await saveNow();requestPersist();startApp();
     }else{
       if(!await confirmDlg('Backup einspielen?','Alle aktuellen Einträge werden durch den Inhalt des Backups ersetzt.','Einspielen',true))return;
-      state=sanitize(r.data);scheduleSave();renderTab();flash('Backup eingespielt.');
+      replaceState(sanitize(r.data));scheduleSave();renderTab();flash('Backup eingespielt.');
     }
   }catch(err){fail(err);}
 }
@@ -715,7 +919,15 @@ async function onClick(e){
       case'csv':exportCSV();break;
       case'clearSample':
         if(await confirmDlg('Alle Einträge leeren?','Alle Ausgaben, Einnahmen und Sparziele sowie der Rücklagenstand werden gelöscht. Passwort und Kategorien bleiben bestehen.','Leeren',true)){
+          {const now=Date.now();[...state.expenses,...state.income,...state.goals].forEach(x=>{state.del[x.id]=now;});state.ru=now;}
           state.expenses=[];state.income=[];state.goals=[];state.reserve=0;scheduleSave();renderTab();flash('Alle Einträge gelöscht.');
+        }
+        break;
+      case'syncNow':await syncNow(true);if(ui.tab==='settings'&&!editing())renderTab();break;
+      case'syncPw':await syncNow(true);break;
+      case'syncOff':
+        if(await confirmDlg('Synchronisierung trennen?','Dieses Gerät gleicht danach nicht mehr mit GitHub ab. Die verschlüsselte Datei auf GitHub und deine lokalen Daten bleiben bestehen.','Trennen',true)){
+          clearTimeout(syncTimer);cfg=null;try{localStorage.removeItem(CFG_KEY);}catch(e){}syncState='idle';syncMsg='';paintStatus();renderTab();
         }
         break;
       case'wipe':await flowWipe();break;
@@ -737,6 +949,14 @@ async function onSubmit(e){
     btn.disabled=true;btn.textContent='Verschlüssele …';
     try{await startNew(pw,f.sample.checked);startApp();}
     catch(x){fail(x);btn.disabled=false;btn.textContent='Verschlüsselt starten';}
+  }else if(f.id==='syncForm'){
+    e.preventDefault();
+    const err=$('#sErr'),btn=f.querySelector('.pri');err.textContent='';
+    const o={owner:f.owner.value.trim(),repo:f.repo.value.trim(),path:(f.path.value.trim()||'haushaltsbudget.json'),token:f.token.value.trim()};
+    if(!validCfg(Object.assign({sha:''},o))){err.textContent='Bitte die Angaben prüfen: Konto, Repository, Dateiname und Token (beginnt mit github_pat_).';return;}
+    btn.disabled=true;btn.textContent='Verbinde …';
+    try{await connectSync(o);}
+    catch(x){err.textContent=(x&&x.cancel)?'':((x&&x.message)||'Verbindung fehlgeschlagen.');btn.disabled=false;btn.textContent='Verbinden';}
   }else if(f.id==='unlock'){
     e.preventDefault();
     const err=$('#uErr'),btn=f.querySelector('.pri');err.textContent='';btn.disabled=true;btn.textContent='Entsperre …';
@@ -759,6 +979,10 @@ $('#fileIn').addEventListener('change',e=>{const f=e.target.files&&e.target.file
 function autoLockCheck(){if(session&&state&&state.autoLockMin>0&&Date.now()-lastActive>state.autoLockMin*60000)lockApp();}
 setInterval(autoLockCheck,10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoLockCheck();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncSoon(500);});
+window.addEventListener('online',()=>syncSoon(500));
+setInterval(()=>{if(!document.hidden)syncSoon(0);},120000);
+app.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{if(pendingRender&&state&&!editing()){pendingRender=false;renderTab();}},80);});
 (function boot(){
   let raw;
   try{raw=readStore();}catch(e){showBroken(e.message);return;}
