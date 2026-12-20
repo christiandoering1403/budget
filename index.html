@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Haushaltsbudget</title>
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mut:#5d6773;--line:#e3e6ea;--acc:#2563eb;--accink:#fff;--inp:#eef4ff;--bad:#b42318;--badbg:#fdecea;--ok:#157347;--okbg:#e7f6ec;--warn:#8a5200;--warnbg:#fff3df;--info:#1d4f91;--infobg:#e8f1fd;--c1:#2a7ad5;--c2:#e9703a;--c3:#1fae7a;--c4:#17386b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#101419;--card:#181d24;--ink:#e8ecf1;--mut:#9aa6b3;--line:#2a313a;--acc:#5b9bff;--accink:#0b1220;--inp:#1c2a40;--bad:#ff8a80;--badbg:#3a1b19;--ok:#6fd49b;--okbg:#14301f;--warn:#ffc266;--warnbg:#3a2a10;--info:#9cc4ff;--infobg:#172a44;--c1:#5b9bff;--c2:#ff9a66;--c3:#4cd1a0;--c4:#8fb4ff}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}h3{font-size:15px;margin:0 0 8px}
+p{margin:0 0 10px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 14px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 0 8px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stat{font-size:12px;color:var(--mut)}.stat.bad{color:var(--bad);font-weight:600}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tabs button{border:0;background:none;color:var(--mut);font:inherit;padding:9px 12px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-current=page]{color:var(--ink);border-color:var(--acc);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.card-h h2{margin:0}
+.hint{color:var(--mut);font-size:13px}
+.mut{color:var(--mut)}
+.neg{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .l{font-size:12px;color:var(--mut)}.kpi .v{font-size:22px;font-weight:650;margin:2px 0}.kpi .s{font-size:12px;color:var(--mut)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.cols .card{margin-bottom:0}
+.kv{margin:0;display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600;text-align:right}
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;min-width:760px}
+table.t th{text-align:left;font-size:12px;font-weight:600;color:var(--mut);padding:8px 6px;white-space:nowrap}
+table.t td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:middle}
+table.t .n{text-align:right;white-space:nowrap}
+table.t tfoot td{font-weight:700}
+table.t input,table.t select,.dlg input,.dlg-wide input,.setrow select,#reserveIn,textarea{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--inp);color:inherit;font:inherit}
+table.t td input[data-f=name]{min-width:170px}
+table.t td input[data-f=amount],table.t td input[data-f=target],table.t td input[data-f=saved],table.t td input[data-f=rate]{min-width:92px;text-align:right}
+table.t td input[type=date]{min-width:130px}
+table.t select{min-width:120px}
+table.t tr.cur td{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+table.cal{border-collapse:collapse;width:100%;min-width:900px;font-size:13px}
+table.cal th{font-size:12px;color:var(--mut);text-align:right;padding:6px 5px;font-weight:600}
+table.cal th:first-child,table.cal td.nm{text-align:left}
+table.cal td{padding:4px 5px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+table.cal td.nm{white-space:normal;min-width:150px}
+table.cal td.due{background:color-mix(in srgb,var(--acc) 14%,transparent);font-weight:600}
+table.cal td.cur,table.cal th.cur{box-shadow:inset 0 2px 0 var(--acc)}
+table.cal tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink);font-weight:600}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.6;cursor:wait}
+.link{background:none;border:0;color:var(--acc);font:inherit;cursor:pointer;padding:0;text-decoration:underline}
+.x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px;padding:4px 8px;border-radius:6px}
+.x:hover{color:var(--bad);background:var(--badbg)}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.banner{border-radius:10px;padding:10px 14px;margin-bottom:10px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.banner.bad{background:var(--badbg);color:var(--bad)}.banner.warn{background:var(--warnbg);color:var(--warn)}.banner.info{background:var(--infobg);color:var(--info)}
+.bar{height:6px;background:var(--line);border-radius:99px;overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;background:var(--c3);border-radius:99px}
+td small{color:var(--mut);font-size:11px}
+.chart{width:100%;height:auto;display:block}
+.chart .gr{stroke:var(--line);stroke-width:1}.chart .ax{stroke:var(--mut);stroke-width:1}
+.chart .tk{fill:var(--mut);font-size:11px}
+.chart .s1{fill:var(--c1)}.chart .s2{fill:var(--c2)}.chart .s3{fill:var(--c3)}.chart .s4{fill:var(--c4)}.chart .sneg{fill:var(--bad)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:2px 0 14px 6px}
+.legend i.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.sw.s1{background:var(--c1)}.sw.s2{background:var(--c2)}.sw.s3{background:var(--c3)}.sw.s4{background:var(--c4)}
+.share{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.share .bar{width:70px;flex:none}
+.share{min-width:130px}
+.empty{color:var(--mut);text-align:center;padding:18px}
+.center{min-height:100vh;display:grid;place-items:center;padding:16px}
+.dlg-wide{width:100%;max-width:460px}
+.dlg{background:var(--card);border-radius:12px;padding:18px;width:100%;max-width:400px;border:1px solid var(--line)}
+label{display:block;margin:0 0 10px;font-size:13px;color:var(--mut)}
+label input{margin-top:4px;color:var(--ink)}
+label.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink)}
+label.chk input{width:auto;margin-top:3px}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px;z-index:50}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.setrow{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.setrow select{width:auto}
+textarea{min-height:150px;resize:vertical}
+footer{color:var(--mut);font-size:12px;text-align:center;padding:10px 0 0}
+@media (max-width:600px){.kpi .v{font-size:19px}.wrap{padding:0 10px 30px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<noscript>Diese App benötigt JavaScript.</noscript>
+<script>
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+(function(){
+'use strict';
+/* ================= Konstanten ================= */
+const STORE_KEY='haushaltsbudget.v1';
+const PBKDF2_ITER=600000;
+const RH=[[1,'monatlich'],[3,'vierteljährlich'],[6,'halbjährlich'],[12,'jährlich']];
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const MON_LONG=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const DEFAULT_CATS=['Wohnen','Energie & Nebenkosten','Versicherungen','Mobilität','Kommunikation & Abos','Gesundheit','Kinder & Familie','Lebensmittel & Alltag','Freizeit & Urlaub','Steuern & Gebühren','Sonstiges'];
+
+/* ================= Hilfsfunktionen ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sum=(a,f)=>a.reduce((x,y)=>x+f(y),0);
+const amt=x=>(typeof x==='number'&&isFinite(x))?x:0;
+const nf2=new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nfI=new Intl.NumberFormat('de-DE',{maximumFractionDigits:0});
+const pctF=new Intl.NumberFormat('de-DE',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:1});
+const dFmt=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const eur=n=>nf2.format(Math.abs(n)<0.005?0:n)+' €';
+const eur0=n=>nfI.format(Math.abs(n)<0.5?0:n)+' €';
+const pad=n=>String(n).padStart(2,'0');
+function uid(){const a=new Uint8Array(6);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(36).padStart(2,'0')).join('').slice(0,10).toLowerCase();}
+function today(){const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate());}
+function toISO(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parseISO(s){
+  if(typeof s!=='string')return null;
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s);if(!m)return null;
+  const y=+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);
+  return(dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d)?dt:null;
+}
+function addMonths(d,n){
+  const t=new Date(d.getFullYear(),d.getMonth()+n,1);
+  const last=new Date(t.getFullYear(),t.getMonth()+1,0).getDate();
+  t.setDate(Math.min(d.getDate(),last));return t;
+}
+function dayDiff(a,b){return Math.round((b-a)/86400000);}
+function fullMonths(a,b){return(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth()-(b.getDate()<a.getDate()?1:0);}
+
+/* ================= Datenmodell ================= */
+const newExpense=()=>({id:uid(),name:'',amount:null,rhythm:1,date:'',category:''});
+const newIncome=()=>({id:uid(),name:'',amount:null,rhythm:1,date:''});
+const newGoal=()=>({id:uid(),name:'',target:null,date:'',saved:0,rate:0});
+const emptyState=()=>({v:1,expenses:[],income:[],goals:[],reserve:0,categories:DEFAULT_CATS.slice(),lastBackup:'',autoLockMin:10});
+function sampleState(){
+  const s=emptyState(),y=today().getFullYear(),dt=(m,d)=>y+'-'+pad(m)+'-'+pad(d);
+  const E=(name,amount,rhythm,date,category)=>({id:uid(),name,amount,rhythm,date,category});
+  s.expenses=[
+    E('Miete / Kreditrate',1100,1,dt(1,1),'Wohnen'),E('Strom Abschlag',95,1,dt(1,15),'Energie & Nebenkosten'),
+    E('Gas / Heizung Abschlag',110,1,dt(1,15),'Energie & Nebenkosten'),E('Internet & Mobilfunk',65,1,dt(1,5),'Kommunikation & Abos'),
+    E('Streaming-Abos',22.98,1,dt(1,10),'Kommunikation & Abos'),E('Lebensmittel & Drogerie',700,1,dt(1,1),'Lebensmittel & Alltag'),
+    E('Kraftstoff',180,1,dt(1,1),'Mobilität'),E('Kfz-Versicherung',640,12,dt(1,2),'Versicherungen'),
+    E('Haftpflicht & Hausrat',180,12,dt(3,1),'Versicherungen'),E('Rechtsschutz',130,6,dt(2,1),'Versicherungen'),
+    E('Kfz-Steuer',190,12,dt(4,15),'Steuern & Gebühren'),E('Rundfunkbeitrag',55.08,3,dt(1,15),'Steuern & Gebühren'),
+    E('Grundsteuer',120,3,dt(2,15),'Wohnen'),E('Müllabfuhr',90,6,dt(3,31),'Energie & Nebenkosten'),
+    E('Inspektion & TÜV',400,12,dt(6,1),'Mobilität'),E('Zahnreinigung & Zuzahlungen',120,6,dt(5,1),'Gesundheit'),
+    E('Urlaub',2800,12,dt(7,15),'Freizeit & Urlaub'),E('Weihnachtsgeschenke',600,12,dt(12,1),'Freizeit & Urlaub')];
+  const I=(name,amount,rhythm,date)=>({id:uid(),name,amount,rhythm,date});
+  s.income=[I('Gehalt Person 1',2800,1,dt(1,28)),I('Gehalt Person 2',1900,1,dt(1,30)),I('Kindergeld',259,1,dt(1,5)),
+    I('Weihnachtsgeld',1500,12,dt(11,30)),I('Steuererstattung',900,12,dt(8,15))];
+  const G=(name,target,date,saved,rate)=>({id:uid(),name,target,date,saved,rate});
+  s.goals=[G('Notgroschen',10000,(y+2)+'-12-31',3500,250),G('Neues Auto',12000,(y+3)+'-06-30',1500,300),G('Renovierung',4000,(y+1)+'-12-31',800,270)];
+  s.reserve=2000;return s;
+}
+function sanitize(d){
+  const s=emptyState();if(!d||typeof d!=='object')return s;
+  const str=(x,n)=>typeof x==='string'?x.slice(0,n):'';
+  const num=(x,dflt)=>(typeof x==='number'&&isFinite(x))?Math.min(1e9,Math.max(0,x)):dflt;
+  const arr=x=>Array.isArray(x)?x.slice(0,500):[];
+  const seen=new Set();
+  const id=x=>{let v=(typeof x==='string'&&/^[a-z0-9]{4,24}$/.test(x)&&!seen.has(x))?x:uid();seen.add(v);return v;};
+  const rh=x=>[1,3,6,12].includes(x)?x:1;
+  const dt=x=>parseISO(x)?x:'';
+  s.expenses=arr(d.expenses).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date),category:str(x.category,60)}));
+  s.income=arr(d.income).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),amount:num(x.amount,null),rhythm:rh(x.rhythm),date:dt(x.date)}));
+  s.goals=arr(d.goals).filter(x=>x&&typeof x==='object').map(x=>({id:id(x.id),name:str(x.name,200),target:num(x.target,null),date:dt(x.date),saved:num(x.saved,0),rate:num(x.rate,0)}));
+  s.reserve=num(d.reserve,0);
+  if(Array.isArray(d.categories)){
+    const c=[...new Set(d.categories.filter(x=>typeof x==='string').map(x=>x.trim().slice(0,60)).filter(Boolean))].slice(0,50);
+    if(c.length)s.categories=c;
+  }
+  s.lastBackup=dt(d.lastBackup);
+  s.autoLockMin=[0,5,10,15,30,60].includes(d.autoLockMin)?d.autoLockMin:10;
+  return s;
+}
+
+/* ================= Berechnungen ================= */
+function nextDue(anchor,step,t){
+  if(anchor>=t)return anchor;
+  const months=(t.getFullYear()-anchor.getFullYear())*12+t.getMonth()-anchor.getMonth();
+  const n=Math.ceil(Math.max(0,months)/step);
+  const cand=addMonths(anchor,n*step);
+  return cand<t?addMonths(anchor,(n+1)*step):cand;
+}
+function calcItem(it,t){
+  const step=it.rhythm,a=amt(it.amount),anchor=parseISO(it.date);
+  const r={step,perMonth:a/step,perYear:a*12/step,next:null,days:null,reserveNow:0};
+  if(anchor){
+    const next=nextDue(anchor,step,t);r.next=next;r.days=dayDiff(t,next);
+    if(step>1){
+      const last=addMonths(next,-step);
+      const f=Math.max(0,Math.min(1,dayDiff(last,t)/dayDiff(last,next)));
+      r.reserveNow=a*f;
+    }
+  }
+  return r;
+}
+function dueAmount(it,m){
+  const a=amt(it.amount),step=it.rhythm;
+  if(step===1)return a;
+  const anchor=parseISO(it.date);if(!anchor)return 0;
+  return(((m-(anchor.getMonth()+1))%step)+step)%step===0?a:0;
+}
+function goalCalc(g,t){
+  const target=amt(g.target),saved=amt(g.saved),rate=amt(g.rate),open=Math.max(0,target-saved),date=parseISO(g.date);
+  const months=date?(date<=t?0:Math.max(1,fullMonths(t,date))):null;
+  const need=months==null?null:(open===0?0:(months===0?open:open/months));
+  const prog=target>0?Math.max(0,Math.min(1,saved/target)):0;
+  return{open,months,need,prog,ok:need==null?null:rate>=need-0.005,target,saved,rate};
+}
+function buildPlan(s){
+  const saveM=sum(s.goals,g=>amt(g.rate));
+  const dep=sum(s.expenses.filter(e=>e.rhythm>1),e=>amt(e.amount)/e.rhythm);
+  const rows=[];let stand=amt(s.reserve);
+  for(let m=1;m<=12;m++){
+    const income=sum(s.income,x=>dueAmount(x,m));
+    const fixed=sum(s.expenses.filter(e=>e.rhythm===1),x=>dueAmount(x,m));
+    const special=sum(s.expenses.filter(e=>e.rhythm>1),x=>dueAmount(x,m));
+    stand=stand+dep-special;
+    rows.push({m,income,fixed,special,save:saveM,saldoOhne:income-fixed-special-saveM,dep,stand,saldoMit:income-fixed-dep-saveM});
+  }
+  const minStand=Math.min(...rows.map(r=>r.stand));
+  return{rows,dep,minStand,minStart:Math.max(0,amt(s.reserve)-minStand)};
+}
+function overviewData(s,t){
+  const ex=s.expenses.map(x=>calcItem(x,t)),inc=s.income.map(x=>calcItem(x,t));
+  const incM=sum(inc,c=>c.perMonth),expM=sum(ex,c=>c.perMonth),saveM=sum(s.goals,g=>amt(g.rate));
+  const dep=sum(ex.filter(c=>c.step>1),c=>c.perMonth),soll=sum(ex,c=>c.reserveNow);
+  const total=expM*12,cats=s.categories.map(name=>({name,year:sum(s.expenses.filter(e=>e.category===name),e=>calcItem(e,t).perYear)}));
+  const known=sum(cats,c=>c.year);if(Math.abs(total-known)>0.005)cats.push({name:'Ohne Kategorie',year:total-known});
+  const nexts=s.expenses.map((x,i)=>({x,i,c:ex[i]})).filter(o=>o.c.next).sort((a,b)=>(a.c.next-b.c.next)||(a.i-b.i)).slice(0,8);
+  const goals=s.goals.map(g=>goalCalc(g,t));
+  return{incM,expM,saveM,left:incM-expM-saveM,rate:incM>0?saveM/incM:0,dep,soll,diff:amt(s.reserve)-soll,total,cats,nexts,goals};
+}
+/* ================= Verschlüsselung (AES-256-GCM, PBKDF2) ================= */
+const subtleOK=!!(window.crypto&&window.crypto.subtle);
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64={
+  to(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);},
+  from(str){const s=atob(str),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;}
+};
+async function deriveKey(pw,salt,iter){
+  const base=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function newSession(pw){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const key=await deriveKey(pw,salt,PBKDF2_ITER);
+  return{key,kdf:{alg:'PBKDF2-SHA256',iter:PBKDF2_ITER,salt:b64.to(salt)}};
+}
+async function encryptEnv(data,sess){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},sess.key,enc.encode(JSON.stringify(data)));
+  return{fmt:'hb1',enc:true,kdf:sess.kdf,iv:b64.to(iv),ct:b64.to(ct)};
+}
+function checkEnv(env){
+  if(!env||typeof env!=='object'||env.fmt!=='hb1')throw new Error('Unbekanntes Dateiformat.');
+  if(env.enc){
+    const k=env.kdf;
+    if(!k||k.alg!=='PBKDF2-SHA256'||!Number.isInteger(k.iter)||k.iter<100000||k.iter>2000000||typeof k.salt!=='string'||typeof env.iv!=='string'||typeof env.ct!=='string')throw new Error('Beschädigte Datei.');
+  }else if(!env.data||typeof env.data!=='object')throw new Error('Beschädigte Datei.');
+  return env;
+}
+async function decryptEnv(env,pw){
+  const key=await deriveKey(pw,b64.from(env.kdf.salt),env.kdf.iter);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64.from(env.iv)},key,b64.from(env.ct));
+  return{data:JSON.parse(dec.decode(pt)),key,kdf:env.kdf};
+}
+
+/* ================= Speicher ================= */
+let state=null,session=null,conflict=false,saving=false,saveTimer=null,lastSaved=null,saveErr=null,failures=0,lastActive=Date.now(),flashMsg='',chain=Promise.resolve();
+const ui={tab:'overview',fileMode:''};
+function readStore(){
+  try{return localStorage.getItem(STORE_KEY);}
+  catch(e){throw new Error('Der Browser-Speicher ist nicht verfügbar (z. B. privater Modus oder blockierte Website-Daten).');}
+}
+const buildEnv=()=>session?encryptEnv(state,session):Promise.resolve({fmt:'hb1',enc:false,data:state});
+function scheduleSave(){
+  if(conflict||!state)return;
+  saving=true;clearTimeout(saveTimer);saveTimer=setTimeout(()=>{saveTimer=null;saveNow();},350);paintStatus();
+}
+function saveNow(){chain=chain.then(doSave,doSave);return chain;}
+async function doSave(){
+  if(!state||conflict){saving=false;return;}
+  try{
+    const env=await buildEnv();
+    if(conflict||!state)return;
+    localStorage.setItem(STORE_KEY,JSON.stringify(env));
+    lastSaved=new Date();saveErr=null;
+  }catch(e){saveErr=(e&&e.name==='QuotaExceededError')?'Der Browser-Speicher ist voll.':String((e&&e.message)||e);}
+  saving=false;paintStatus();
+}
+async function flush(){
+  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+  if(state)await saveNow();
+}
+async function requestPersist(){try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}}
+window.addEventListener('storage',e=>{if(state&&(e.key===STORE_KEY||e.key===null)){conflict=true;paintStatus();}});
+function flash(msg){flashMsg=msg;paintStatus();setTimeout(()=>{if(flashMsg===msg){flashMsg='';paintStatus();}},5000);}
+
+/* ================= Dialoge ================= */
+function modal(inner){const w=document.createElement('div');w.className='modal';w.innerHTML=inner;document.body.appendChild(w);return w;}
+function confirmDlg(title,text,okLabel,danger){
+  return new Promise(res=>{
+    const w=modal(`<form class="dlg"><h3>${esc(title)}</h3><p class="hint">${esc(text)}</p><div class="btns" style="justify-content:flex-end"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn ${danger?'danger':'pri'}">${esc(okLabel||'OK')}</button></div></form>`);
+    const f=w.firstElementChild,close=v=>{w.remove();res(v);};
+    f.addEventListener('click',e=>{if(e.target.hasAttribute&&e.target.hasAttribute('data-x'))close(false);});
+    w.addEventListener('keydown',e=>{if(e.key==='Escape')close(false);});
+    f.addEventListener('submit',e=>{e.preventDefault();close(true);});
+    f.querySelector('.btn:last-child').focus();
+  });
+}
+function askPw(o){
+  return new Promise(res=>{
+    const w=modal(`<form class="dlg" autocomplete="off"><h3>${esc(o.title)}</h3>${o.text?`<p class="hint">${esc(o.text)}</p>`:''}<label>Passwort<input type="password" name="pw" autocomplete="new-password" required></label>${o.confirmField?'<label>Passwort wiederholen<input type="password" name="pw2" autocomplete="new-password" required></label>':''}<div class="err" role="alert"></div><div class="btns" style="justify-content:flex-end"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn pri">${esc(o.okLabel||'OK')}</button></div></form>`);
+    const f=w.firstElementChild,err=f.querySelector('.err'),ok=f.querySelector('.pri'),close=v=>{w.remove();res(v);};
+    f.pw.focus();
+    f.addEventListener('click',e=>{if(e.target.hasAttribute&&e.target.hasAttribute('data-x'))close(null);});
+    w.addEventListener('keydown',e=>{if(e.key==='Escape')close(null);});
+    f.addEventListener('submit',async e=>{
+      e.preventDefault();const pw=f.pw.value;err.textContent='';
+      if(o.confirmField){
+        if(pw.length<8){err.textContent='Bitte mindestens 8 Zeichen verwenden.';return;}
+        if(pw!==f.pw2.value){err.textContent='Die Passwörter stimmen nicht überein.';return;}
+      }
+      if(o.verify){ok.disabled=true;ok.textContent='Prüfe …';const msg=await o.verify(pw);ok.disabled=false;ok.textContent=o.okLabel||'OK';if(msg){err.textContent=msg;return;}}
+      close(pw);
+    });
+  });
+}
+async function download(name,mime,text){
+  try{
+    if(window.matchMedia&&matchMedia('(pointer:coarse)').matches&&navigator.canShare&&window.File){
+      const f=new File([text],name,{type:mime});
+      if(navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return;}
+    }
+  }catch(e){if(e&&e.name==='AbortError')return;}
+  const b=new Blob([text],{type:mime}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+}
+
+/* ================= Abläufe: Start, Sperren, Passwort, Backup ================= */
+async function startNew(pw,withSample){
+  state=withSample?sampleState():emptyState();
+  session=pw?await newSession(pw):null;
+  conflict=false;await saveNow();requestPersist();
+}
+async function doUnlock(pw){
+  const env=checkEnv(JSON.parse(readStore()));
+  const r=await decryptEnv(env,pw);
+  state=sanitize(r.data);session={key:r.key,kdf:r.kdf};failures=0;conflict=false;
+}
+async function lockApp(){
+  await flush();state=null;session=null;ui.tab='overview';showUnlock();
+}
+const verifyCurrent=async pw=>{try{await decryptEnv(checkEnv(JSON.parse(readStore())),pw);return '';}catch(e){return 'Falsches Passwort.';}};
+async function flowSetPw(){
+  const pw=await askPw({title:'Passwort festlegen',text:'Mindestens 8 Zeichen. Das Passwort wird nirgends gespeichert – ohne Passwort (und ohne Backup) sind die Daten nicht wiederherstellbar.',confirmField:true,okLabel:'Verschlüsseln'});
+  if(pw==null)return;
+  session=await newSession(pw);await saveNow();renderShell();renderTab();flash('Daten sind jetzt verschlüsselt gespeichert.');
+}
+async function flowChangePw(){
+  await flush();
+  const cur=await askPw({title:'Aktuelles Passwort',okLabel:'Weiter',verify:verifyCurrent});if(cur==null)return;
+  const pw=await askPw({title:'Neues Passwort',text:'Mindestens 8 Zeichen.',confirmField:true,okLabel:'Ändern'});if(pw==null)return;
+  session=await newSession(pw);await saveNow();flash('Passwort geändert. Ältere Backups gelten weiter mit ihrem alten Passwort.');
+}
+async function flowRemovePw(){
+  await flush();
+  const cur=await askPw({title:'Passwortschutz entfernen',text:'Danach liegen deine Daten unverschlüsselt im Browser. Das ist nicht empfohlen.',okLabel:'Entfernen',verify:verifyCurrent});if(cur==null)return;
+  session=null;await saveNow();renderShell();renderTab();flash('Passwortschutz entfernt.');
+}
+async function exportBackup(){
+  await flush();
+  const env=await buildEnv();
+  await download('Haushaltsbudget-Backup-'+toISO(new Date())+'.json','application/json',JSON.stringify(env));
+  state.lastBackup=toISO(new Date());scheduleSave();flash(session?'Verschlüsseltes Backup erstellt.':'Backup (unverschlüsselt) erstellt.');
+}
+async function openBackup(text){
+  let env;
+  try{env=checkEnv(JSON.parse(text));}catch(e){throw new Error(/Format|Beschädigt/.test(e.message)?e.message:'Die Datei ist kein gültiges Backup.');}
+  if(!env.enc)return{data:env.data,key:null,kdf:null};
+  if(!subtleOK)throw new Error('Dieser Browser unterstützt die Entschlüsselung nicht.');
+  let result=null;
+  const pw=await askPw({title:'Backup entschlüsseln',text:'Passwort, mit dem dieses Backup verschlüsselt wurde.',okLabel:'Entschlüsseln',verify:async p=>{try{result=await decryptEnv(env,p);return '';}catch(e){return 'Falsches Passwort oder beschädigte Datei.';}}});
+  return pw==null?null:result;
+}
+const csvText=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return/[;"\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+const csvNum=n=>nf2.format(n).replace(/\./g,'');
+function exportCSV(){
+  const t=today(),lines=['Typ;Bezeichnung;Betrag;Rhythmus;Fälligkeit;Kategorie;Nächste Fälligkeit;Pro Monat;Pro Jahr'];
+  const row=(typ,it,cat)=>{const c=calcItem(it,t);lines.push([typ,csvText(it.name),csvNum(amt(it.amount)),RH.find(r=>r[0]===it.rhythm)[1],it.date,csvText(cat),c.next?toISO(c.next):'',csvNum(c.perMonth),csvNum(c.perYear)].join(';'));};
+  state.expenses.forEach(e=>row('Ausgabe',e,e.category));state.income.forEach(i=>row('Einnahme',i,''));
+  download('Haushaltsbudget-Export-'+toISO(new Date())+'.csv','text/csv;charset=utf-8','\ufeff'+lines.join('\r\n'));
+}
+async function flowWipe(){
+  if(!await confirmDlg('Alle Daten löschen?','Löscht alle Daten und den Passwortschutz in diesem Browser unwiderruflich. Lade vorher ein Backup herunter, falls du die Daten noch brauchst.','Alles löschen',true))return;
+  try{localStorage.removeItem(STORE_KEY);}catch(e){}
+  clearTimeout(saveTimer);saveTimer=null;state=null;session=null;conflict=false;lastSaved=null;saveErr=null;showWelcome();
+}
+/* ================= Oberfläche ================= */
+const app=$('#app');
+const TABS=[['overview','Übersicht'],['expenses','Ausgaben'],['income','Einnahmen'],['goals','Sparziele'],['plan','Monatsplan'],['settings','Einstellungen']];
+const rhOpts=v=>RH.map(([n,l])=>`<option value="${n}"${n===v?' selected':''}>${l}</option>`).join('');
+const catOpts=v=>{const c=state.categories.slice();if(v&&!c.includes(v))c.push(v);return'<option value="">–</option>'+c.map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${esc(x)}</option>`).join('');};
+const pill=(c,t)=>`<span class="pill ${c}">${t}</span>`;
+const kpi=(l,v,s,c)=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c||''}">${v}</div><div class="s">${s||'&nbsp;'}</div></div>`;
+const daysCell=d=>d==null?'<span class="mut">–</span>':(d===0?pill('warn','heute'):(d<=14?pill('warn',d+' Tage'):d+' Tage'));
+const dash='<span class="mut">–</span>';
+function activity(){lastActive=Date.now();}
+function fail(err){
+  const m=(err&&err.message)||String(err),w=$('#wErr')||$('#uErr');
+  if(w){w.textContent=m;return;}
+  if($('#status'))flash(m);else alert(m);
+}
+
+/* ---------- Diagramme (SVG) ---------- */
+function niceTicks(min,max,n){
+  if(max===min)max=min+1;
+  const raw=(max-min)/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;
+  const step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p;
+  const a=Math.floor(min/step)*step,b=Math.ceil(max/step)*step,out=[];
+  for(let v=a;v<=b+step/2;v+=step)out.push(Math.round(v*1e6)/1e6);
+  return out;
+}
+function barChart(labels,series,label){
+  const W=640,H=250,L=58,R=12,T=14,B=28;
+  const vals=series.flatMap(s=>s.values),mx=Math.max(0,...vals),mn=Math.min(0,...vals);
+  const ticks=niceTicks(mn,mx,4),t0=ticks[0],t1=ticks[ticks.length-1];
+  const pw=W-L-R,ph=H-T-B,y=v=>T+ph*(1-(v-t0)/((t1-t0)||1));
+  const band=pw/labels.length,n=series.length,gap=1.5,bw=Math.max(2,Math.min(22,(band*0.8)/n-gap));
+  let g='';
+  ticks.forEach(tv=>{g+=`<line class="${tv===0?'ax':'gr'}" x1="${L}" x2="${W-R}" y1="${y(tv).toFixed(1)}" y2="${y(tv).toFixed(1)}"/><text class="tk" x="${L-6}" y="${(y(tv)+4).toFixed(1)}" text-anchor="end">${nfI.format(tv)}</text>`;});
+  labels.forEach((lb,j)=>{
+    const x0=L+j*band+band/2-(n*(bw+gap)-gap)/2;
+    series.forEach((s,k)=>{
+      const v=s.values[j],x=x0+k*(bw+gap),top=y(Math.max(v,0)),h=Math.abs(y(v)-y(0));
+      if(h>0.1)g+=`<rect class="${s.neg&&v<0?'sneg':'s'+(s.c||k+1)}" x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2"><title>${esc(lb)} – ${esc(s.name)}: ${eur(v)}</title></rect>`;
+    });
+    g+=`<text class="tk" x="${(L+j*band+band/2).toFixed(1)}" y="${H-8}" text-anchor="middle">${esc(lb)}</text>`;
+  });
+  const legend=series.length>1?`<div class="legend">${series.map((s,k)=>`<span><i class="sw s${s.c||k+1}"></i>${esc(s.name)}</span>`).join('')}</div>`:'';
+  return`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" class="chart">${g}</svg>${legend}`;
+}
+
+/* ---------- Tabellen-Definitionen ---------- */
+const KINDS={
+  expenses:{title:'Ausgaben',add:'+ Neuer Posten',list:()=>state.expenses,mk:newExpense,numFrom:5,
+    head:['Bezeichnung','Betrag €','Rhythmus','Fälligkeit (ein Termin)','Kategorie','Nächste Fälligkeit','Tage bis fällig','Rücklage / Monat','Jahresbetrag','Soll-Rücklage heute'],
+    calc:['next','days','perMonth','perYear','reserve'],
+    hint:'Trage pro Posten einen beliebigen bekannten Fälligkeitstermin ein (auch einen vergangenen). Die App rechnet daraus den nächsten Termin und die nötige Rücklage pro Monat.'},
+  income:{title:'Einnahmen',add:'+ Neue Einnahme',list:()=>state.income,mk:newIncome,numFrom:4,
+    head:['Bezeichnung','Betrag €','Rhythmus','Eingang (ein Termin)','Nächster Eingang','Tage bis Eingang','Pro Monat','Jahresbetrag'],
+    calc:['next','days','perMonth','perYear'],
+    hint:'Trage einen bekannten Eingangstermin ein – die App rechnet daraus den nächsten Eingang und den Monatsdurchschnitt.'},
+  goals:{title:'Sparziele',add:'+ Neues Sparziel',list:()=>state.goals,mk:newGoal,numFrom:5,
+    head:['Sparziel','Zielbetrag €','Zieldatum','Bereits gespart €','Geplante Rate / Monat €','Noch offen','Monate bis Ziel','Nötige Rate / Monat','Fortschritt','Status'],
+    calc:['open','months','need','bar','status'],
+    hint:'Die App rechnet aus Zielbetrag, Zieldatum und bisherigem Stand die nötige monatliche Sparrate aus und vergleicht sie mit deiner geplanten Rate.'}
+};
+function rowCalc(kind,it,t){
+  if(kind==='goals'){
+    const g=goalCalc(it,t);
+    return{open:eur(g.open),months:g.months==null?dash:g.months,need:g.need==null?dash:eur(g.need),
+      bar:`<div class="bar"><i style="width:${Math.round(g.prog*100)}%"></i></div><small>${pctF.format(g.prog)}</small>`,
+      status:g.ok==null?dash:(g.ok?pill('ok','im Plan'):pill('bad','Rate erhöhen'))};
+  }
+  const c=calcItem(it,t);
+  return{next:c.next?dFmt.format(c.next):'<span class="mut">Termin fehlt</span>',days:daysCell(c.days),perMonth:eur(c.perMonth),perYear:eur(c.perYear),
+    reserve:(it.rhythm>1&&c.next)?eur(c.reserveNow):dash};
+}
+function inputsTd(kind,it){
+  const f=(n,type,extra)=>`<td><input data-f="${n}" type="${type}" value="${esc(it[n]==null?'':it[n])}" ${extra||''}></td>`;
+  const num=n=>f(n,'number','step="0.01" min="0" inputmode="decimal"');
+  const name=`<td><input data-f="name" value="${esc(it.name)}" maxlength="200" placeholder="Bezeichnung"></td>`;
+  const rh=`<td><select data-f="rhythm">${rhOpts(it.rhythm)}</select></td>`;
+  if(kind==='expenses')return name+num('amount')+rh+f('date','date')+`<td><select data-f="category">${catOpts(it.category)}</select></td>`;
+  if(kind==='income')return name+num('amount')+rh+f('date','date');
+  return name+num('target')+f('date','date')+num('saved')+num('rate');
+}
+function rowHTML(kind,it,t){
+  const c=rowCalc(kind,it,t);
+  return`<tr data-kind="${kind}" data-id="${it.id}">${inputsTd(kind,it)}${KINDS[kind].calc.map(k=>`<td class="n" data-c="${k}">${c[k]}</td>`).join('')}<td><button class="x" data-action="del" title="Zeile löschen" aria-label="Zeile löschen">✕</button></td></tr>`;
+}
+function viewTable(kind){
+  const K=KINDS[kind],t=today(),list=K.list();
+  return`<div id="dTop"></div><section class="card"><div class="card-h"><h2>${K.title}</h2><div class="btns"><button class="btn" data-action="sort" data-kind="${kind}" data-by="due">${kind==='goals'?'Nach Zieldatum':'Nach Fälligkeit'}</button><button class="btn" data-action="sort" data-kind="${kind}" data-by="name">Nach Name</button><button class="btn pri" data-action="add" data-kind="${kind}">${K.add}</button></div></div><p class="hint">${K.hint}</p><div class="scroll"><table class="t"><thead><tr>${K.head.map((h,i)=>`<th class="${i>=K.numFrom?'n':''}">${h}</th>`).join('')}<th></th></tr></thead><tbody id="rows">${list.map(it=>rowHTML(kind,it,t)).join('')}</tbody></table></div>${list.length?'':`<p class="empty">Noch keine Einträge. Mit „${K.add}“ legst du den ersten an.</p>`}</section><div id="dBottom"></div>`;
+}
+function stripHTML(kind,t){
+  if(kind==='goals'){
+    const gs=state.goals.map(g=>goalCalc(g,t)),low=gs.filter(g=>g.ok===false).length;
+    return`<div class="kpis">${kpi('Bereits gespart',eur(sum(gs,g=>g.saved)),'von '+eur0(sum(gs,g=>g.target)))}${kpi('Noch offen',eur(sum(gs,g=>g.open)),'bis zu den Zielterminen')}${kpi('Nötige Rate / Monat',eur(sum(gs,g=>g.need||0)),'damit alle Ziele klappen')}${kpi('Geplante Rate / Monat',eur(sum(gs,g=>g.rate)),low?pill('bad',low+' Ziel(e) zu niedrig'):pill('ok','alle im Plan'))}</div>`;
+  }
+  const cs=(kind==='expenses'?state.expenses:state.income).map(x=>calcItem(x,t)),perM=sum(cs,c=>c.perMonth),fixed=sum(cs.filter(c=>c.step===1),c=>c.perMonth);
+  if(kind==='income')return`<div class="kpis">${kpi('Einnahmen pro Monat',eur(perM),eur0(perM*12)+' pro Jahr')}${kpi('Davon monatlich',eur(fixed),'regelmäßig aufs Konto')}${kpi('Sonderzahlungen pro Monat',eur(perM-fixed),'jährlich/halbjährlich/vierteljährlich, umgelegt')}</div>`;
+  return`<div class="kpis">${kpi('Ausgaben pro Monat',eur(perM),eur0(perM*12)+' pro Jahr')}${kpi('Davon monatlich fix',eur(fixed),'direkt vom Konto')}${kpi('Rücklage nötig / Monat',eur(perM-fixed),'für nicht-monatliche Posten')}${kpi('Soll-Rücklage heute',eur(sum(cs,c=>c.reserveNow)),'bisher aufgelaufener Bedarf')}</div>`;
+}
+function calendarHTML(kind,t){
+  const list=KINDS[kind].list().filter(x=>x.name||amt(x.amount)),cm=t.getMonth(),tot=Array(12).fill(0);
+  const body=list.map(x=>{
+    let c='';
+    for(let m=1;m<=12;m++){const v=dueAmount(x,m);tot[m-1]+=v;c+=`<td class="${v?'due':''}${m-1===cm?' cur':''}">${v?nf2.format(v):'·'}</td>`;}
+    return`<tr><td class="nm">${esc(x.name||'(ohne Namen)')}${x.rhythm>1&&!parseISO(x.date)?' '+pill('warn','Termin fehlt'):''}</td>${c}</tr>`;
+  }).join('');
+  const head=`<tr><th>${kind==='expenses'?'Fällig im Monat':'Eingang im Monat'}</th>${MON.map((m,i)=>`<th class="${i===cm?'cur':''}">${m}</th>`).join('')}</tr>`;
+  const totRow=`<tr class="tot"><td class="nm">Summe</td>${tot.map((v,i)=>`<td class="${i===cm?'cur':''}">${v?nf2.format(v):'·'}</td>`).join('')}</tr>`;
+  return`<section class="card"><h2>${kind==='expenses'?'Fälligkeitskalender':'Eingangskalender'}</h2><p class="hint">Hier siehst du, in welchen Monaten welche Beträge anfallen. Der aktuelle Monat ist markiert.</p><div class="scroll"><table class="cal"><thead>${head}</thead><tbody>${totRow}${body}</tbody></table></div></section>`;
+}
+
+/* ---------- Übersicht ---------- */
+function viewOverview(){
+  return`<div class="kpis" id="kpis"></div>
+<section class="card"><h2>Verlauf im Jahr</h2><div class="cols"><div id="chart1"></div><div id="chart2"></div></div></section>
+<div class="cols"><section class="card"><h2>Rücklagen für nicht-monatliche Ausgaben</h2><label>Aktueller Stand Rücklagenkonto (€)<input id="reserveIn" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(state.reserve)}"></label><div id="resOut"></div></section><section class="card"><h2>Sparziele</h2><div id="goalOut"></div></section></div>
+<section class="card" style="margin-top:14px"><h2>Nächste Fälligkeiten</h2><div class="scroll" id="nextOut"></div></section>
+<section class="card"><h2>Ausgaben nach Kategorie</h2><div class="scroll" id="catOut"></div></section>`;
+}
+function paintOverview(t){
+  const d=overviewData(state,t),p=buildPlan(state),R=p.rows;
+  $('#kpis').innerHTML=kpi('Einnahmen pro Monat',eur0(d.incM),eur0(d.incM*12)+' pro Jahr')+kpi('Ausgaben pro Monat',eur0(d.expM),eur0(d.expM*12)+' pro Jahr')+kpi('Sparen pro Monat',eur0(d.saveM),eur0(d.saveM*12)+' pro Jahr')+kpi('Übrig pro Monat',eur0(d.left),eur0(d.left*12)+' pro Jahr',d.left<0?'neg':'')+kpi('Sparquote',pctF.format(d.rate),'der Einnahmen');
+  $('#chart1').innerHTML='<h3>Einnahmen und Ausgaben pro Monat</h3>'+barChart(MON,[
+    {name:'Einnahmen',values:R.map(r=>r.income),c:1},{name:'Fixkosten (monatlich)',values:R.map(r=>r.fixed),c:2},
+    {name:'Fällige Sonderzahlungen',values:R.map(r=>r.special),c:3},{name:'Sparraten',values:R.map(r=>r.save),c:4}],'Einnahmen und Ausgaben pro Monat');
+  $('#chart2').innerHTML='<h3>Rücklagenstand am Monatsende</h3>'+barChart(MON,[{name:'Rücklagenstand',values:R.map(r=>r.stand),c:1,neg:true}],'Rücklagenstand am Monatsende');
+  $('#resOut').innerHTML=`<dl class="kv"><dt>Monatliche Einzahlung nötig</dt><dd>${eur(d.dep)}</dd><dt>Soll-Stand heute (aufgelaufen)</dt><dd>${eur(d.soll)}</dd><dt>Über-/Unterdeckung</dt><dd class="${d.diff<0?'neg':''}">${eur(d.diff)} ${d.diff>=0?pill('ok','ausreichend'):pill('bad','zu niedrig')}</dd><dt>Mindestbestand zum Jahresstart</dt><dd>${eur(p.minStart)}</dd></dl><p class="hint" style="margin-top:10px">Der Mindestbestand ist das Startguthaben, mit dem das Rücklagenkonto im Jahresverlauf (bei monatlicher Einzahlung) nie ins Minus rutscht.</p>`;
+  const gs=d.goals,low=gs.filter(g=>g.ok===false).length;
+  $('#goalOut').innerHTML=`<dl class="kv"><dt>Bereits gespart</dt><dd>${eur(sum(gs,g=>g.saved))}</dd><dt>Zielsumme</dt><dd>${eur(sum(gs,g=>g.target))}</dd><dt>Noch offen</dt><dd>${eur(sum(gs,g=>g.open))}</dd><dt>Nötige Sparrate pro Monat</dt><dd>${eur(sum(gs,g=>g.need||0))}</dd><dt>Geplante Sparrate pro Monat</dt><dd>${eur(d.saveM)} ${low?pill('bad',low+' Ziel(e) zu niedrig'):(gs.length?pill('ok','alle im Plan'):'')}</dd></dl>`;
+  $('#nextOut').innerHTML=d.nexts.length?`<table class="t" style="min-width:420px"><thead><tr><th>Bezeichnung</th><th class="n">Fällig am</th><th class="n">Betrag</th><th class="n">in</th></tr></thead><tbody>${d.nexts.map(o=>`<tr><td>${esc(o.x.name||'(ohne Namen)')}</td><td class="n">${dFmt.format(o.c.next)}</td><td class="n">${eur(amt(o.x.amount))}</td><td class="n">${daysCell(o.c.days)}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Noch keine Fälligkeiten – trage bei den Ausgaben einen Termin ein.</p>';
+  $('#catOut').innerHTML=`<table class="t" style="min-width:420px"><thead><tr><th>Kategorie</th><th class="n">Pro Monat</th><th class="n">Pro Jahr</th><th class="n">Anteil</th></tr></thead><tbody>${d.cats.map(c=>{const sh=d.total>0?c.year/d.total:0;return`<tr><td>${esc(c.name)}</td><td class="n">${eur(c.year/12)}</td><td class="n">${eur(c.year)}</td><td class="n"><div class="share"><div class="bar"><i style="width:${Math.round(sh*100)}%"></i></div>${pctF.format(sh)}</div></td></tr>`;}).join('')}</tbody><tfoot><tr><td>Summe</td><td class="n">${eur(d.total/12)}</td><td class="n">${eur(d.total)}</td><td class="n">${d.total>0?pctF.format(1):'–'}</td></tr></tfoot></table>`;
+}
+
+/* ---------- Monatsplan ---------- */
+function viewPlan(){
+  const p=buildPlan(state),R=p.rows,c=v=>`<td class="n${v<0?' neg':''}">${eur(v)}</td>`,tot=k=>sum(R,r=>r[k]);
+  const heads=['Einnahmen','Fixkosten (monatlich)','Fällige Sonderzahlungen','Sparraten','Saldo ohne Rücklage','Einzahlung Rücklage','Rücklagenstand (Monatsende)','Saldo mit Rücklage'];
+  return`<section class="card"><h2>Monatsplan</h2><p class="hint">Alle Monate im Überblick. „Mit Rücklage“ heißt: Du zahlst jeden Monat den Rücklagenbetrag auf ein Rücklagenkonto ein, und fällige Sonderzahlungen werden von dort bezahlt. Startbestand ist der Kontostand unter Übersicht → Rücklagen.</p><div class="scroll"><table class="t" style="min-width:980px"><thead><tr><th>Monat</th>${heads.map(h=>`<th class="n">${h}</th>`).join('')}</tr></thead><tbody>${R.map(r=>`<tr><td>${MON_LONG[r.m-1]}</td>${c(r.income)}${c(r.fixed)}${c(r.special)}${c(r.save)}${c(r.saldoOhne)}${c(r.dep)}${c(r.stand)}${c(r.saldoMit)}</tr>`).join('')}</tbody><tfoot><tr><td>Summe</td>${c(tot('income'))}${c(tot('fixed'))}${c(tot('special'))}${c(tot('save'))}${c(tot('saldoOhne'))}${c(tot('dep'))}<td></td>${c(tot('saldoMit'))}</tr></tfoot></table></div></section><section class="card"><dl class="kv"><dt>Mindestbestand Rücklage zum Jahresstart</dt><dd>${eur(p.minStart)}</dd><dt>Tiefster Rücklagenstand im Jahr</dt><dd class="${p.minStand<0?'neg':''}">${eur(p.minStand)}</dd></dl></section>`;
+}
+
+/* ---------- Einstellungen ---------- */
+function viewSettings(){
+  const lb=parseISO(state.lastBackup);
+  const opts=[[0,'nie'],[5,'5 Minuten'],[10,'10 Minuten'],[15,'15 Minuten'],[30,'30 Minuten'],[60,'60 Minuten']].map(([v,l])=>`<option value="${v}"${state.autoLockMin===v?' selected':''}>${l}</option>`).join('');
+  return`<section class="card"><h2>Sicherheit</h2>${session?`<p>🔒 Deine Daten werden <b>verschlüsselt</b> im Browser gespeichert (AES-256-GCM; der Schlüssel wird per PBKDF2 mit ${nfI.format(session.kdf.iter)} Runden aus deinem Passwort abgeleitet). Das Passwort wird nirgends gespeichert und kann nicht zurückgesetzt werden.</p>`:`<p class="neg">Deine Daten sind aktuell <b>nicht verschlüsselt</b>.${subtleOK?'':' Dieser Browser stellt für diese Seite keine Verschlüsselung bereit.'}</p>`}<div class="btns">${session?'<button class="btn" data-action="changePw">Passwort ändern</button><button class="btn" data-action="removePw">Passwortschutz entfernen</button><button class="btn" data-action="lock">Jetzt sperren</button>':(subtleOK?'<button class="btn pri" data-action="setPw">Passwort festlegen</button>':'')}</div>${session?`<div class="setrow" style="margin-top:12px"><span>Automatisch sperren nach Inaktivität</span><select data-setting="autolock">${opts}</select></div>`:''}</section>
+<section class="card"><h2>Backup &amp; Export</h2><p class="hint">Die Daten liegen nur in diesem Browser. Wenn du die Browserdaten löschst, den Browser wechselst oder das Gerät verlierst, sind sie weg – ein Backup schützt dich davor. Das Backup ist ${session?'verschlüsselt (mit deinem Passwort)':'<b>unverschlüsselt</b>'}.</p><p>Letztes Backup: ${lb?dFmt.format(lb):'noch nie'}</p><div class="btns"><button class="btn pri" data-action="exportBackup">Backup herunterladen</button><button class="btn" data-action="pickFile" data-mode="settings">Backup einspielen</button><button class="btn" data-action="csv">Als CSV exportieren (Excel)</button></div></section>
+<section class="card"><h2>Kategorien</h2><p class="hint">Eine Kategorie pro Zeile. Sie werden für die Auswertung der Ausgaben verwendet.</p><textarea data-setting="cats" spellcheck="false">${esc(state.categories.join('\n'))}</textarea></section>
+<section class="card"><h2>So wird gerechnet</h2><ul class="hint"><li><b>Rücklage pro Monat</b> = Betrag ÷ Monate je Zahlung (jährlich 12, halbjährlich 6, vierteljährlich 3). Monatliche Posten zahlst du direkt vom Konto.</li><li><b>Nächste Fälligkeit</b>: ausgehend vom eingetragenen Termin in Schritten des Rhythmus, immer ab heute.</li><li><b>Soll-Rücklage heute</b>: der Anteil des Betrags, der seit der letzten Fälligkeit bis heute angespart sein sollte.</li><li><b>Nötige Sparrate</b> = noch offener Betrag ÷ Monate bis zum Zieldatum.</li><li><b>Rücklagenstand</b> im Monatsplan = Startbestand + monatliche Einzahlung − fällige Sonderzahlungen.</li></ul></section>
+<section class="card"><h2>Speicher &amp; Daten</h2><p class="hint" id="persistInfo"></p><div class="btns"><button class="btn" data-action="clearSample">Alle Einträge leeren (z. B. Beispieldaten)</button><button class="btn danger" data-action="wipe">Alle Daten und Passwort löschen</button></div></section>`;
+}
+async function afterSettings(){
+  let t='';
+  try{if(navigator.storage&&navigator.storage.persisted){t=(await navigator.storage.persisted())?'Der Browser hat dieser Seite dauerhaften Speicher zugesagt. ':'Der Browser hat dauerhaften Speicher nicht zugesagt und könnte Daten dieser Seite bei knappem Speicherplatz entfernen – erstelle daher regelmäßig ein Backup. ';}}catch(e){}
+  const el=$('#persistInfo');
+  if(el)el.textContent=t+(/^https?:/.test(location.protocol)?'Die Daten sind an die Adresse dieser App gebunden: Nutze immer denselben Link bzw. dasselbe Homescreen-Symbol. Bei einer anderen Adresse siehst du die Daten nicht (ein Backup einzuspielen hilft dann).':'Die Daten sind an den Speicherort dieser Datei gebunden: Verschiebe oder benenne die Datei nicht um, sonst siehst du die Daten nicht mehr (ein Backup einzuspielen hilft dann).');
+}
+
+/* ---------- Rendering ---------- */
+function renderShell(){
+  app.innerHTML=`<div class="wrap"><header class="top"><div class="brand"><h1>Haushaltsbudget</h1><span id="status" class="stat"></span></div><div class="btns" id="topBtns"></div></header><nav class="tabs" id="tabs">${TABS.map(([k,l])=>`<button data-action="tab" data-tab="${k}">${l}</button>`).join('')}</nav><div id="banners"></div><main id="view"></main><footer>Alle Daten bleiben auf diesem Gerät im Browser. Diese Seite sendet nichts ins Internet.</footer></div>`;
+  paintStatus();
+}
+function paintStatus(){
+  const st=$('#status');if(!st||!state)return;
+  let txt='',cls='stat';
+  if(conflict){txt='Speichern pausiert';cls+=' bad';}
+  else if(saveErr){txt='Speicherfehler';cls+=' bad';}
+  else if(saving)txt='Speichert …';
+  else if(lastSaved)txt='Gespeichert · '+pad(lastSaved.getHours())+':'+pad(lastSaved.getMinutes());
+  if(session&&!conflict&&!saveErr)txt=(txt?txt+' · ':'')+'🔒 verschlüsselt';
+  st.className=cls;st.textContent=txt;
+  const tb=$('#topBtns');if(tb)tb.innerHTML=session?'<button class="btn" data-action="lock">Sperren</button>':'';
+  const b=[];
+  if(conflict)b.push(['bad','Die Daten wurden in einem anderen Tab oder Fenster geändert. Speichern ist pausiert, damit nichts überschrieben wird. Bitte diese Seite neu laden.','<button class="btn" data-action="reload">Neu laden</button>']);
+  if(saveErr)b.push(['bad','Speichern fehlgeschlagen: '+esc(saveErr)+' Lade ein Backup herunter, um deine Daten zu sichern.','<button class="btn" data-action="exportBackup">Backup</button>']);
+  if(!session)b.push(['warn','Deine Daten sind nicht durch ein Passwort geschützt.',subtleOK?'<button class="btn pri" data-action="setPw">Passwort festlegen</button>':'']);
+  if(state.expenses.length+state.income.length+state.goals.length>0){
+    const lb=parseISO(state.lastBackup),age=lb?dayDiff(lb,today()):null;
+    if(age==null||age>30)b.push(['info',age==null?'Noch kein Backup erstellt. Browserdaten können gelöscht werden – ein Backup sichert dich ab.':'Dein letztes Backup ist '+age+' Tage alt.','<button class="btn" data-action="exportBackup">Backup herunterladen</button>']);
+  }
+  if(flashMsg)b.push(['info',esc(flashMsg),'']);
+  $('#banners').innerHTML=b.map(x=>`<div class="banner ${x[0]}"><span>${x[1]}</span>${x[2]}</div>`).join('');
+}
+function refreshDerived(){
+  const t=today();
+  if(ui.tab==='overview')paintOverview(t);
+  else if(ui.tab==='expenses'||ui.tab==='income'){$('#dTop').innerHTML=stripHTML(ui.tab,t);$('#dBottom').innerHTML=calendarHTML(ui.tab,t);}
+  else if(ui.tab==='goals')$('#dTop').innerHTML=stripHTML('goals',t);
+}
+function renderTab(){
+  const views={overview:viewOverview,expenses:()=>viewTable('expenses'),income:()=>viewTable('income'),goals:()=>viewTable('goals'),plan:viewPlan,settings:viewSettings};
+  $('#view').innerHTML=views[ui.tab]();
+  document.querySelectorAll('#tabs button').forEach(b=>{if(b.dataset.tab===ui.tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+  refreshDerived();
+  if(ui.tab==='settings')afterSettings();
+  paintStatus();
+}
+function showWelcome(){
+  app.innerHTML=`<div class="center"><form class="card dlg-wide" id="welcome" autocomplete="off"><h1>Haushaltsbudget</h1><p class="hint" style="margin-top:6px">Alle Daten bleiben ausschließlich in diesem Browser auf deinem Gerät. Die Seite sendet nichts ins Internet.</p><h2 style="margin-top:14px">Passwort festlegen</h2><p class="hint">Damit werden deine Daten verschlüsselt gespeichert. Das Passwort wird nirgends gespeichert und kann nicht zurückgesetzt werden – bewahre es sicher auf.</p><label>Passwort (mind. 8 Zeichen)<input type="password" name="pw" autocomplete="new-password"></label><label>Passwort wiederholen<input type="password" name="pw2" autocomplete="new-password"></label><label class="chk"><input type="checkbox" name="sample" checked> Mit Beispieldaten starten (später mit einem Klick löschbar)</label><div class="err" id="wErr" role="alert"></div><button class="btn pri" style="width:100%">Verschlüsselt starten</button><hr><div class="btns"><button type="button" class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button type="button" class="link" data-action="startPlain">Ohne Passwort starten (nicht empfohlen)</button></div></form></div>`;
+}
+function showUnlock(){
+  app.innerHTML=`<div class="center"><form class="card dlg-wide" id="unlock"><h1>Haushaltsbudget</h1><p class="hint" style="margin-top:6px">🔒 Deine Daten sind verschlüsselt. Gib dein Passwort ein, um sie zu öffnen.</p><label>Passwort<input type="password" name="pw" autocomplete="current-password" required></label><div class="err" id="uErr" role="alert"></div><button class="btn pri" style="width:100%">Entsperren</button><hr><div class="btns"><button type="button" class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button type="button" class="link" data-action="wipe">Passwort vergessen? Alles zurücksetzen</button></div></form></div>`;
+  const i=$('input[name=pw]');if(i)i.focus();
+}
+function showBroken(msg){
+  app.innerHTML=`<div class="center"><div class="card dlg-wide"><h1>Haushaltsbudget</h1><p class="neg" style="margin-top:8px">${esc(msg)}</p><div class="btns"><button class="btn" data-action="pickFile" data-mode="welcome">Backup einspielen</button><button class="btn danger" data-action="wipe">Zurücksetzen</button></div></div></div>`;
+}
+function startApp(){ui.tab='overview';lastActive=Date.now();renderShell();renderTab();}
+
+/* ---------- Aktionen ---------- */
+function applyField(it,f,el){
+  const v=el.value;
+  if(f==='amount'||f==='target'||f==='saved'||f==='rate'){
+    if(v==='')it[f]=(f==='saved'||f==='rate')?0:null;
+    else{const n=Number(v);if(isFinite(n))it[f]=Math.min(1e9,Math.max(0,n));}
+  }else if(f==='rhythm'){const n=Number(v);if([1,3,6,12].includes(n))it.rhythm=n;}
+  else if(f==='date')it.date=parseISO(v)?v:'';
+  else if(f==='name')it.name=v.slice(0,200);
+  else if(f==='category')it.category=v.slice(0,60);
+}
+function onInput(e){
+  const el=e.target;
+  if(el.id==='reserveIn'){
+    const n=Number(el.value);state.reserve=(el.value===''||!isFinite(n))?0:Math.min(1e9,Math.max(0,n));
+    paintOverview(today());scheduleSave();return;
+  }
+  const f=el.dataset&&el.dataset.f;if(!f)return;
+  const tr=el.closest('tr[data-id]');if(!tr)return;
+  const kind=tr.dataset.kind,it=KINDS[kind].list().find(x=>x.id===tr.dataset.id);
+  if(!it||!(f in it))return;
+  applyField(it,f,el);
+  const c=rowCalc(kind,it,today());
+  tr.querySelectorAll('[data-c]').forEach(td=>{td.innerHTML=c[td.dataset.c];});
+  refreshDerived();scheduleSave();
+}
+function onChange(e){
+  const el=e.target,s=el.dataset&&el.dataset.setting;
+  if(s==='autolock'){state.autoLockMin=Number(el.value);scheduleSave();}
+  else if(s==='cats'){
+    const c=[...new Set(el.value.split('\n').map(x=>x.trim().slice(0,60)).filter(Boolean))].slice(0,50);
+    state.categories=c.length?c:DEFAULT_CATS.slice();el.value=state.categories.join('\n');scheduleSave();
+  }
+}
+function addRow(kind){
+  const K=KINDS[kind];K.list().push(K.mk());scheduleSave();renderTab();
+  const last=$('#rows tr:last-child [data-f=name]');if(last){last.focus();last.scrollIntoView({block:'center'});}
+}
+async function delRow(b){
+  const tr=b.closest('tr'),kind=tr.dataset.kind,list=KINDS[kind].list(),i=list.findIndex(x=>x.id===tr.dataset.id);
+  if(i<0)return;const it=list[i];
+  if((it.name||amt(it.amount))&&!await confirmDlg('Eintrag löschen?','„'+(it.name||'ohne Namen')+'“ wird gelöscht.','Löschen',true))return;
+  const j=list.findIndex(x=>x.id===it.id);if(j>=0)list.splice(j,1);
+  scheduleSave();renderTab();
+}
+function sortRows(kind,by){
+  const list=KINDS[kind].list(),t=today(),cmp=(a,b)=>a<b?-1:a>b?1:0;
+  if(by==='name')list.sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  else{
+    const key=x=>{if(kind==='goals'){const d=parseISO(x.date);return d?+d:Infinity;}const c=calcItem(x,t);return c.next?+c.next:Infinity;};
+    list.sort((a,b)=>cmp(key(a),key(b)));
+  }
+  scheduleSave();renderTab();
+}
+async function handleFile(file){
+  try{
+    if(file.size>5e6)throw new Error('Die Datei ist zu groß.');
+    const r=await openBackup(await file.text());if(!r)return;
+    if(ui.fileMode==='welcome'){
+      if(readStore()&&!await confirmDlg('Gespeicherte Daten ersetzen?','In diesem Browser sind bereits Daten gespeichert. Sie werden durch das Backup ersetzt.','Ersetzen',true))return;
+      state=sanitize(r.data);session=r.key?{key:r.key,kdf:r.kdf}:null;conflict=false;
+      await saveNow();requestPersist();startApp();
+    }else{
+      if(!await confirmDlg('Backup einspielen?','Alle aktuellen Einträge werden durch den Inhalt des Backups ersetzt.','Einspielen',true))return;
+      state=sanitize(r.data);scheduleSave();renderTab();flash('Backup eingespielt.');
+    }
+  }catch(err){fail(err);}
+}
+async function onClick(e){
+  const b=e.target.closest('[data-action]');if(!b)return;
+  try{
+    switch(b.dataset.action){
+      case'tab':ui.tab=b.dataset.tab;renderTab();window.scrollTo(0,0);break;
+      case'add':addRow(b.dataset.kind);break;
+      case'del':await delRow(b);break;
+      case'sort':sortRows(b.dataset.kind,b.dataset.by);break;
+      case'lock':await lockApp();break;
+      case'reload':location.reload();break;
+      case'setPw':await flowSetPw();break;
+      case'changePw':await flowChangePw();break;
+      case'removePw':await flowRemovePw();break;
+      case'exportBackup':await exportBackup();break;
+      case'pickFile':{ui.fileMode=b.dataset.mode||'settings';const fi=$('#fileIn');fi.value='';fi.click();break;}
+      case'csv':exportCSV();break;
+      case'clearSample':
+        if(await confirmDlg('Alle Einträge leeren?','Alle Ausgaben, Einnahmen und Sparziele sowie der Rücklagenstand werden gelöscht. Passwort und Kategorien bleiben bestehen.','Leeren',true)){
+          state.expenses=[];state.income=[];state.goals=[];state.reserve=0;scheduleSave();renderTab();flash('Alle Einträge gelöscht.');
+        }
+        break;
+      case'wipe':await flowWipe();break;
+      case'startPlain':{
+        if(!await confirmDlg('Ohne Passwort starten?','Deine Daten werden dann unverschlüsselt im Browser gespeichert. Jeder mit Zugriff auf dieses Browserprofil könnte sie lesen. Du kannst später ein Passwort festlegen.','Trotzdem starten',true))break;
+        const f=$('#welcome');await startNew(null,f?f.sample.checked:true);startApp();break;
+      }
+    }
+  }catch(err){fail(err);}
+}
+async function onSubmit(e){
+  const f=e.target;
+  if(f.id==='welcome'){
+    e.preventDefault();
+    const err=$('#wErr'),btn=f.querySelector('.pri'),pw=f.pw.value;err.textContent='';
+    if(!subtleOK){err.textContent='Dieser Browser stellt keine Verschlüsselung bereit. Du kannst nur ohne Passwort starten.';return;}
+    if(pw.length<8){err.textContent='Bitte mindestens 8 Zeichen verwenden.';return;}
+    if(pw!==f.pw2.value){err.textContent='Die Passwörter stimmen nicht überein.';return;}
+    btn.disabled=true;btn.textContent='Verschlüssele …';
+    try{await startNew(pw,f.sample.checked);startApp();}
+    catch(x){fail(x);btn.disabled=false;btn.textContent='Verschlüsselt starten';}
+  }else if(f.id==='unlock'){
+    e.preventDefault();
+    const err=$('#uErr'),btn=f.querySelector('.pri');err.textContent='';btn.disabled=true;btn.textContent='Entsperre …';
+    try{await doUnlock(f.pw.value);startApp();}
+    catch(x){
+      failures++;await new Promise(r=>setTimeout(r,Math.min(failures,5)*500));
+      err.textContent=(x&&x.name==='OperationError')?'Falsches Passwort.':((x&&x.message)||'Fehler beim Entsperren.');
+      btn.disabled=false;btn.textContent='Entsperren';f.pw.value='';f.pw.focus();
+    }
+  }
+}
+
+/* ---------- Start ---------- */
+app.addEventListener('click',onClick);
+app.addEventListener('input',onInput);
+app.addEventListener('change',onChange);
+app.addEventListener('submit',onSubmit);
+$('#fileIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)handleFile(f);});
+['mousemove','keydown','click','touchstart'].forEach(ev=>document.addEventListener(ev,activity,{passive:true}));
+function autoLockCheck(){if(session&&state&&state.autoLockMin>0&&Date.now()-lastActive>state.autoLockMin*60000)lockApp();}
+setInterval(autoLockCheck,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoLockCheck();});
+(function boot(){
+  let raw;
+  try{raw=readStore();}catch(e){showBroken(e.message);return;}
+  if(!raw){showWelcome();return;}
+  try{
+    const env=checkEnv(JSON.parse(raw));
+    if(env.enc){showUnlock();return;}
+    state=sanitize(env.data);session=null;startApp();
+  }catch(e){showBroken('Die gespeicherten Daten sind beschädigt oder stammen aus einer unbekannten Version.');}
+})();
+})();
+</script>
+</body>
+</html>
